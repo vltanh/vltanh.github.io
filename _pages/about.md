@@ -22,6 +22,7 @@ profile:
       alt: Portrait of The-Anh Vu-Le
     - image: engaged_cropped.jpg
       alt: The-Anh Vu-Le with his wife, Mai
+      hearts: true # hearts rise when the card turns to this photo
   address: >
     <p>Urbana, Illinois, 61801</p>
 

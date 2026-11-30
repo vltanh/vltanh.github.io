@@ -1,5 +1,5 @@
 ---
-layout: distill
+layout: post
 title: XOR và sự độc lập
 date: 2023-08-16
 description:
@@ -9,18 +9,6 @@ giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: XOR là gì?
-    # subsections:
-    #     - name: Mô hình năng lượng
-    #     - name: Máy Boltzmann
-    #     - name: Máy Boltzmann giới hạn
-  - name: Hai sự kiện là độc lập khi nào?
-    # subsections:
-    #     - name: Chặn dưới biến phân
-    #     - name: Xấp xỉ mean-field
 #   - name: Tính chất thú vị của phép XOR
 ---
 

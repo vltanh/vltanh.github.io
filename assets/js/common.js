@@ -207,6 +207,8 @@ document.addEventListener("DOMContentLoaded", () => {
     window.AlFolioUi.initPopovers(document);
   }
 
+  // The portrait on the home page is a two-sided card. A click turns it over to
+  // the next photo of its gallery; hearts rise for a photo marked with them.
   const profileGallery = document.querySelector(".profile-gallery");
   if (profileGallery) {
     let gallery = [];
@@ -216,75 +218,111 @@ document.addEventListener("DOMContentLoaded", () => {
       gallery = [];
     }
 
-    const flipper = profileGallery.querySelector("#profile-pic-toggle");
-    const image = flipper?.querySelector("img");
+    const toggle = profileGallery.querySelector(".profile-pic-toggle");
+    const card = profileGallery.querySelector(".profile-card");
+    const frontImage = card?.querySelector(".profile-card__face:not(.profile-card__face--back) img");
+    const backFace = card?.querySelector(".profile-card__face--back");
     const hearts = profileGallery.querySelector(".profile-gallery-hearts");
     const cue = profileGallery.querySelector(".profile-gallery-cue");
-    if (!flipper || !image || gallery.length === 0) {
+    if (!toggle || !card || !frontImage || !backFace || gallery.length < 2) {
       return;
     }
+
+    const backImage = document.createElement("img");
+    backImage.className = frontImage.className;
+    backImage.alt = "";
+    backImage.decoding = "async";
+    backImage.width = frontImage.width;
+    backImage.height = frontImage.height;
+    backFace.appendChild(backImage);
+
+    // The front face already shows the first photo, as a responsive picture.
+    frontImage.dataset.item = gallery[0].src;
+
+    const faces = [frontImage, backImage];
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const TURN_MS = 700;
+    let index = 0;
+    let turns = 0;
+    let turning = false;
+
+    const put = (image, item) => {
+      if (image.dataset.item === item.src) {
+        return;
+      }
+      // The front face starts as a responsive picture; from here on it shows one file.
+      image.removeAttribute("srcset");
+      image
+        .closest("picture")
+        ?.querySelectorAll("source")
+        .forEach((source) => source.remove());
+      image.src = item.src;
+      image.alt = item.alt || "";
+      image.dataset.item = item.src;
+    };
+
+    // Load the next photo onto the hidden face as soon as a click looks likely.
+    const prepare = () => {
+      put(faces[(turns + 1) % 2], gallery[(index + 1) % gallery.length]);
+    };
 
     const spawnHearts = (count) => {
       if (!hearts) {
         return;
       }
-
-      const glyphs = ["\ud83d\udc96", "\ud83d\udc95", "\ud83d\udc97", "\ud83d\udc98", "\u2764\ufe0f", "\ud83d\udc9e"];
-      for (let index = 0; index < count; index += 1) {
+      for (let i = 0; i < count; i += 1) {
         const heart = document.createElement("span");
+        // Up and outwards, far enough to leave the photo for the page around it.
         const angle = -Math.PI / 2 + (Math.random() - 0.5) * (Math.PI * 0.9);
-        const distance = 80 + Math.random() * 70;
-        const dx = Math.cos(angle) * distance;
-        const dy = Math.sin(angle) * distance;
+        const distance = 170 + Math.random() * 150;
         heart.className = "profile-gallery-heart";
-        heart.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
-        heart.style.setProperty("--dx", `${dx.toFixed(1)}px`);
-        heart.style.setProperty("--dy", `${dy.toFixed(1)}px`);
-        heart.style.setProperty("--dx-start", `${(dx * 0.05).toFixed(1)}px`);
-        heart.style.setProperty("--dy-start", `${(dy * 0.05).toFixed(1)}px`);
-        heart.style.setProperty("--rot", `${Math.floor((Math.random() - 0.5) * 60)}deg`);
-        heart.style.animationDelay = `${index * 40}ms`;
-        heart.style.fontSize = `${1.3 + Math.random() * 0.9}rem`;
+        heart.style.setProperty("--dx", `${(Math.cos(angle) * distance).toFixed(1)}px`);
+        heart.style.setProperty("--dy", `${(Math.sin(angle) * distance).toFixed(1)}px`);
+        heart.style.setProperty("--rot", `${Math.floor((Math.random() - 0.5) * 50)}deg`);
+        heart.style.setProperty("--size", `${(1.1 + Math.random() * 1).toFixed(2)}rem`);
+        heart.style.animationDelay = `${i * 45}ms`;
         hearts.appendChild(heart);
-        window.setTimeout(() => heart.remove(), 1400 + index * 40);
+        window.setTimeout(() => heart.remove(), 2000 + i * 45);
       }
     };
 
-    const advanceGallery = () => {
-      if (flipper.classList.contains("is-flipping")) {
+    const turn = async () => {
+      if (turning) {
         return;
       }
+      turning = true;
+      prepare();
 
-      const index = (Number.parseInt(profileGallery.dataset.index || "0", 10) + 1) % gallery.length;
+      const hidden = faces[(turns + 1) % 2];
+      try {
+        await Promise.race([hidden.decode(), new Promise((resolve) => window.setTimeout(resolve, 800))]);
+      } catch {
+        // The photo failed to decode; turn anyway and let the browser show what it has.
+      }
+
+      index = (index + 1) % gallery.length;
+      turns += 1;
       const item = gallery[index];
-      const swap = () => {
-        image.removeAttribute("srcset");
-        image.removeAttribute("data-src");
-        image
-          .closest("picture")
-          ?.querySelectorAll("source")
-          .forEach((source) => source.remove());
-        image.src = item.src;
-        image.alt = item.alt || "";
-        profileGallery.dataset.index = index.toString();
-        flipper.setAttribute("aria-label", `${item.alt || "Photo"}; show next photo`);
-      };
-
-      if (/engaged/i.test(item.src || "") || /married|engaged/i.test(item.alt || "")) {
-        spawnHearts(9);
+      const still = reducedMotion.matches;
+      card.style.setProperty("--turns", turns.toString());
+      profileGallery.dataset.index = index.toString();
+      profileGallery.classList.add("is-used");
+      toggle.setAttribute("aria-label", `${item.alt || "Photo"}; show next photo`);
+      if (item.hearts && !still) {
+        window.setTimeout(() => spawnHearts(11), TURN_MS * 0.4);
       }
-
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        swap();
-        return;
-      }
-
-      flipper.classList.add("is-flipping");
-      window.setTimeout(swap, 350);
-      window.setTimeout(() => flipper.classList.remove("is-flipping"), 720);
+      window.setTimeout(
+        () => {
+          turning = false;
+        },
+        still ? 0 : TURN_MS
+      );
     };
 
-    flipper.addEventListener("click", advanceGallery);
-    cue?.addEventListener("click", advanceGallery);
+    [toggle, cue].forEach((control) => {
+      control?.addEventListener("pointerenter", prepare, { passive: true });
+      control?.addEventListener("focus", prepare);
+      control?.addEventListener("click", turn);
+    });
   }
 });

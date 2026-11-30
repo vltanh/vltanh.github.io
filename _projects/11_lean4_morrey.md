@@ -6,7 +6,7 @@ description: Lean 4 formalizations of papers on Morrey's problem, whether rank-o
 img: assets/img/lean4-morrey/front.svg
 og_image: /assets/img/lean4-morrey/front.png
 importance: 11
-category: fun
+category: math
 project_intro: true
 math: true
 icons:

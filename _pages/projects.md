@@ -5,11 +5,22 @@ permalink: /projects/
 description: Research and personal software projects by The-Anh Vu-Le, spanning network science, formalized mathematics, and computational experiments.
 nav: true
 nav_order: 3
-display_categories: [fun, work]
+display_categories: [work, math, fun]
 horizontal: false
 ---
 
 <!-- pages/projects.md -->
+
+{% if site.data.repositories.github_users %}
+
+<section class="github-strip" aria-label="GitHub">
+  {% for user in site.data.repositories.github_users %}
+    {% include repository/repo_user.liquid username=user %}
+    {% include repository/stats.liquid username=user %}
+  {% endfor %}
+</section>
+{% endif %}
+
 <div class="projects">
 {% if site.enable_project_categories and page.display_categories %}
   <!-- Display categorized projects -->

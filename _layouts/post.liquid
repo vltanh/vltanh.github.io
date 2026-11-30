@@ -1,11 +1,11 @@
 ---
 layout: default
 ---
-{% assign year = page.date | date: '%Y' %}
-{% assign tags = page.tags | join: '' %}
-{% assign categories = page.categories | join: '' %}
-{% assign url_beginning = page.url | slice: 0, 6 %}
-
+{% comment %}
+  A blog post: the title, the description and a line of facts on the sky; the contents list; the
+  text; then more posts to read and the comments.
+  Styles: _sass/_post.scss. Script: assets/js/post.js.
+{% endcomment %}
 {% if page._styles %}
   <!-- Page/Post style -->
   <style type="text/css">
@@ -13,85 +13,120 @@ layout: default
   </style>
 {% endif %}
 
-<div class="post">
+<div class="post post-article">
   <header class="post-header">
     <h1 class="post-title">{{ page.title }}</h1>
-    <p class="post-meta">
-      Created on {{ page.date | date: '%B %d, %Y' }}
-      {% if page.author %}by {{ page.author }}{% endif %}
-      {% assign last_date = page.last_modified_at | default: page.last_updated %}
-      {% if last_date %}, last updated on {{ last_date | date: '%B %d, %Y' }}{% endif %}
-      {% if page.meta %}• {{ page.meta }}{% endif %}
-    </p>
-    <p class="post-tags">
-      {% if url_beginning == '/blog/' %}
-        <a href="{{ year | prepend: '/blog/' | relative_url }}"> <i class="fa-solid fa-calendar fa-sm"></i> {{ year }} </a>
-      {% else %}
-        <i class="fa-solid fa-calendar fa-sm"></i> {{ year }}
-      {% endif %}
-      {% if tags != '' %}
-        &nbsp; &middot; &nbsp;
-        {% for tag in page.tags %}
-          {% if url_beginning == '/blog/' %}
-            <a href="{{ tag | slugify | prepend: '/blog/tag/' | relative_url }}"> <i class="fa-solid fa-hashtag fa-sm"></i> {{ tag }}</a>
-          {% else %}
-            <i class="fa-solid fa-hashtag fa-sm"></i> {{ tag }}
-          {% endif %}
-          {% unless forloop.last %}
-            &nbsp;
-          {% endunless %}
-        {% endfor %}
-      {% endif %}
-
-      {% if categories != '' %}
-        &nbsp; &middot; &nbsp;
-        {% for category in page.categories %}
-          {% if url_beginning == '/blog/' %}
-            <a href="{{ category | slugify | prepend: '/blog/category/' | relative_url }}"> <i class="fa-solid fa-tag fa-sm"></i> {{ category -}}</a>
-          {% else %}
-            <i class="fa-solid fa-tag fa-sm"></i> {{ category }}
-          {% endif %}
-          {% unless forloop.last %}
-            &nbsp;
-          {% endunless %}
-        {% endfor %}
-      {% endif %}
+    {% if page.description %}
+      <p class="post-description">{{ page.description }}</p>
+    {% endif %}
+    {% comment %} Who wrote it, when, and its tags. {% endcomment %}
+    <p class="post-facts">
+      {% for author in page.authors %}
+        {% if author.url %}
+          <a href="{{ author.url }}">{{ author.name }}</a>
+        {% else %}
+          <span>{{ author.name }}</span>
+        {% endif %}
+      {% endfor %}
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%b %d, %Y' }}</time>
+      {% for tag in page.tags %}
+        <a href="{{ tag | slugify | prepend: '/blog/tag/' | relative_url }}"><i class="fa-solid fa-hashtag fa-sm"></i> {{ tag }}</a>
+      {% endfor %}
     </p>
   </header>
 
-  <article class="post-content">
-    {% if page.toc and page.toc.beginning %}
-      <div id="table-of-contents">
-        {% toc %}
+  <div class="post-body">
+    {% comment %}
+      References. `references` in the front matter lists the sources of a post, each with an `id`
+      and a `text` (Markdown). They are set as one numbered list under a heading, and `[@id]` in
+      the text becomes the number of that entry, linked to it. The list goes at the end of the
+      text, or where the text has a `<!-- references -->` line.
+    {% endcomment %}
+    {% assign body = content %}
+    {% assign references_section = '' %}
+    {% if page.references.first.id %}
+      {% for reference in page.references %}
+        {% assign cite_mark = reference.id | prepend: '[@' | append: ']' %}
+        {% assign cite_title = reference.text | markdownify | strip_html | strip | escape %}
+        {% capture cite_link %}
+          <a class="post-cite" href="#ref-{{ reference.id }}" title="{{ cite_title }}">[{{ forloop.index }}]</a>
+        {% endcapture %}
+        {% assign cite_link = cite_link | strip %}
+        {% assign body = body | replace: cite_mark, cite_link %}
+      {% endfor %}
+
+      {% if page.lang == 'vi' %}
+        {% assign references_title = 'Tham khảo' %}
+      {% else %}
+        {% assign references_title = 'References' %}
+      {% endif %}
+      {% capture references_section %}
+        <section class="post-references">
+          <h2 id="{{ references_title | slugify }}">{{ references_title }}</h2>
+          <ol>
+            {% for reference in page.references %}
+              <li id="ref-{{ reference.id }}">{{ reference.text | markdownify | remove: '<p>' | remove: '</p>' | strip }}</li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endcapture %}
+
+      {% assign references_marker = '<!-- references -->' %}
+      {% if body contains references_marker %}
+        {% assign body = body | replace_first: references_marker, references_section %}
+        {% assign references_section = '' %}
+      {% endif %}
+    {% endif %}
+
+    {% assign article = body | append: references_section %}
+
+    {% comment %}
+      The contents list, built from the sections and subsections of the text, the references among
+      them (see `toc` in _config.yml). A post leaves it out with `toc: false` in its front matter.
+    {% endcomment %}
+    {% if page.toc %}
+      {% assign contents_list = article | toc_only %}
+      {% if contents_list contains '<li' %}
+        <nav class="post-contents" aria-label="Table of contents">
+          <div class="post-contents__inner">
+            <h2 class="post-contents__title">Contents</h2>
+            {{ contents_list }}
+          </div>
+        </nav>
+      {% endif %}
+    {% endif %}
+
+    <div id="markdown-content" class="post-content">
+      {{ article }}
+    </div>
+  </div>
+
+  <div class="post-more">
+    {% if page.citation %}
+      {% include citation.liquid %}
+    {% endif %}
+
+    {% if page.related_publications %}
+      <h2>References</h2>
+      <div class="publications">
+        {% bibliography --group_by none --cited_in_order %}
       </div>
-      <hr>
     {% endif %}
-    <div id="markdown-content">
-      {{ content }}
-    </div>
-  </article>
 
-  {% if page.citation %}
-    {% include citation.liquid %}
-  {% endif %}
-
-  {% if page.related_publications %}
-    <h2>References</h2>
-    <div class="publications">
-      {% bibliography --group_by none --cited_in_order %}
-    </div>
-  {% endif %}
-
-  {% if site.related_blog_posts and site.related_blog_posts.enabled %}
-    {% if page.related_posts == null or page.related_posts %}
-      {% include related_posts.liquid %}
+    {% if site.related_blog_posts and site.related_blog_posts.enabled %}
+      {% if page.related_posts == null or page.related_posts %}
+        {% include related_posts.liquid %}
+      {% endif %}
     {% endif %}
-  {% endif %}
 
-  {% if site.disqus_shortname and page.disqus_comments %}
-    {% include disqus.liquid %}
-  {% endif %}
-  {% if site.giscus and page.giscus_comments %}
-    {% include giscus.liquid %}
-  {% endif %}
+    {% if site.disqus_shortname and page.disqus_comments %}
+      {% include disqus.liquid %}
+    {% endif %}
+    {% if site.giscus and page.giscus_comments %}
+      <div class="post-comments">{% include giscus.liquid %}</div>
+    {% endif %}
+  </div>
 </div>
+
+<script defer src="{{ '/assets/js/code_collapse.js' | relative_url | bust_file_cache }}"></script>
+<script defer src="{{ '/assets/js/post.js' | relative_url | bust_file_cache }}"></script>

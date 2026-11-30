@@ -1,25 +1,15 @@
 ---
-layout: distill
+layout: post
 title: Được ăn cả, ngã về không
 date: 2020-01-04
 description: So sánh chiến thuật đặt cược thận trọng và tất tay trong bài toán phá sản của con bạc bằng xác suất hấp thụ của chuỗi Markov.
 lang: vi
-math: true
 tags: math
 categories:
 giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Bối cảnh
-  - name: Tiếp cận
-    subsections:
-      - name: Chiến thuật của Uyên
-      - name: Chiến thuật của Thức
-      - name: Nhận xét
 ---
 
 ## Bối cảnh

@@ -1,28 +1,15 @@
 ---
-layout: distill
+layout: post
 title: Máy Boltzmann (Phần 1)
 date: 2023-04-26
 description: Tổng quan về mô hình năng lượng, máy Boltzmann, máy Boltzmann giới hạn, và cách xấp xỉ mean-field tạo chặn dưới biến phân.
 lang: vi
-math: true
 tags: math
 categories:
 giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Tổng quan
-    subsections:
-      - name: Mô hình năng lượng
-      - name: Máy Boltzmann
-      - name: Máy Boltzmann giới hạn
-  - name: Tính toán
-    subsections:
-      - name: Chặn dưới biến phân
-      - name: Xấp xỉ mean-field
 ---
 
 ## Tổng quan

@@ -1,10 +1,9 @@
 ---
-layout: distill
+layout: post
 title: Chọn ngẫu nhiên điểm trong hình tròn
 date: 2022-03-23
 description: Vì sao lấy bán kính đều không tạo ra điểm đều trong hình tròn, và cách sửa bằng lấy mẫu nghịch đảo hoặc lấy mẫu từ chối.
 lang: vi
-math: true
 zoomable: true
 og_image: /assets/img/2022-03-24_images/gen1.png
 tags: math
@@ -13,15 +12,6 @@ giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Câu hỏi
-  - name: Tiếp cận
-    subsections:
-      - name: Cách không đúng
-      - name: Lấy mẫu nghịch đảo
-      - name: Lấy mẫu từ chối
 ---
 
 ## Câu hỏi

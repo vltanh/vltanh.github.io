@@ -1,10 +1,9 @@
 ---
-layout: distill
+layout: post
 title: Trại súc vật
 date: 2026-09-04
 description:
 lang: vi
-math: true
 zoomable: true
 og_image:
 tags: math
@@ -13,16 +12,12 @@ giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name: UIUC
-toc:
-  - name: Câu hỏi
-  - name: Giải pháp đầu tiên
-  - name: Giải pháp thứ hai
-    subsections:
-      - name: Mô phỏng hai băng chuyền
-      - name: Ghép cặp trực tiếp
-  - name: Giải pháp thứ ba
+
+references:
+  - id: sipser
+    text: "Introduction to the Theory of Computation, 3rd Edition, Michael Sipser."
+  - id: cs579
+    text: "CS 579: Computational Complexity, Fall 2026, Michael Forbes."
 ---
 
 > **Miễn trừ trách nhiệm**: Đây là một sản phẩm hư cấu. Tên, nhân vật, công ty, địa điểm, sự kiện đều hoặc là sản phẩm của trí tưởng tượng của tác giả hoặc được sử dụng với ý nghĩa hư cấu. Mọi tương đồng với những người, còn sống hay đã chết, hoặc với những sự kiện thực tế đều là trùng hợp ngẫu nhiên.
@@ -107,11 +102,7 @@ Gọi $$n$$ là độ dài chuỗi đầu vào, cũng là tổng số gà và l�
 
 Câu hỏi cuối cùng là liệu có thể thiết kế một thuật toán với độ phức tạp tốt hơn $$O(n \log n)$$ trên máy Turing một băng hay không. Bật mí rằng Sipser đã chứng minh rằng không thể có thuật toán nào với độ phức tạp tốt hơn $$o(n \log n)$$ trên máy Turing một băng cho bài toán này (và tổng quát hóa cho nhiều bài toán khác, nhưng nằm ngoài phạm vi bài viết này). Do đó, giải pháp thứ ba là tối ưu nhất về mặt bậc tăng có thể đạt được trên máy Turing một băng.
 
-## Tham khảo
-
-[1] Introduction to the Theory of Computation, 3rd Edition, Michael Sipser.
-
-[2] CS 579: Computational Complexity, Fall 2026, Michael Forbes.
+<!-- references -->
 
 ## Công nhận
 

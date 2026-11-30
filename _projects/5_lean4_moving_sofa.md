@@ -6,7 +6,7 @@ description: Lean 4 proofs that Gerver's sofa is the largest shape that can be c
 img: assets/img/lean4-moving-sofa/hallway.svg
 og_image: /assets/img/lean4-moving-sofa/hallway.png
 importance: 5
-category: fun
+category: math
 project_intro: true
 math: true
 icons:

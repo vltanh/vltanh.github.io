@@ -6,7 +6,7 @@ description: A Lean 4 proof of how large the smallest triangle of nine points in
 img: assets/img/lean4-heilbronn/front-optimal.svg
 og_image: /assets/img/lean4-heilbronn/front-optimal.png
 importance: 10
-category: fun
+category: math
 project_intro: true
 math: true
 icons:

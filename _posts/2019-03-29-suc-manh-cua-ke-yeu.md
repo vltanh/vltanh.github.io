@@ -1,21 +1,21 @@
 ---
-layout: distill
+layout: post
 title: Sức mạnh của kẻ yếu
 date: 2019-03-29
 description: Phân tích bài toán đấu súng ba người và nghịch lý chiến lược giúp xạ thủ yếu nhất có cơ hội sống sót cao nhất.
 lang: vi
-math: true
 tags: math
 categories:
 giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Bối cảnh
-  - name: Phân tích
+
+references:
+  - id: truel
+    text: "[Truel](https://en.wikipedia.org/wiki/Truel), Wikipedia"
+  - id: the-truel
+    text: "[The Truel](https://puzzle.dse.nl/teasers/index_us.html#the_truel), The Ultimate Puzzle and Riddle Site"
 ---
 
 ## Bối cảnh
@@ -161,8 +161,3 @@ Như vậy, tuy là quốc gia yếu nhất, nhưng Lam vẫn có khả năng th
 Ở những phần tới (nếu có), chúng ta sẽ đi qua một số hướng tiếp cận khác (nếu được), cũng như cố gắng tổng quát hóa cho bộ 3 giá trị xác suất bất kì (nếu được).
 
 Còn tiếp (mong là vậy)...
-
-## Tham khảo
-
-- [Truel](https://en.wikipedia.org/wiki/Truel), Wikipedia
-- [The Truel](https://puzzle.dse.nl/teasers/index_us.html#the_truel), The Ultimate Puzzle and Riddle Site

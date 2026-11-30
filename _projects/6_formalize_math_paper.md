@@ -6,7 +6,7 @@ description: An Agent Skill that guides an AI coding agent through formalizing a
 img: assets/img/formalize-math-paper/workflow.svg
 og_image: /assets/img/formalize-math-paper/workflow.png
 importance: 6
-category: fun
+category: math
 project_intro: true
 icons:
   - file: assets/img/icons/lean_logo.svg

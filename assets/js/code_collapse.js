@@ -41,7 +41,7 @@
 
   function start() {
     scan();
-    // Catch late wrappers (distill template finishing, MathJax, dynamic content)
+    // Catch late wrappers (MathJax, dynamic content)
     var tries = 0;
     var interval = setInterval(function () {
       scan();

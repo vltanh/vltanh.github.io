@@ -1,10 +1,9 @@
 ---
-layout: distill
+layout: post
 title: Chia đôi một góc
 date: 2025-11-13
 description: Dựng đường phân giác bằng thước thẳng và compa theo phương pháp cổ điển và đại số, rồi mở rộng sang căn bậc hai số phức và chia ba góc.
 lang: vi
-math: true
 zoomable: true
 og_image: /assets/img/2025-11-13_images/bai-toan.png
 tags: math
@@ -13,22 +12,12 @@ giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Câu hỏi
-  - name: Giải quyết
-    subsections:
-      - name: Phương pháp cổ điển
-      - name: Phương pháp kỳ lạ
-        subsections:
-          - name: Dóng từ một điểm đường thẳng vuông góc với đường thẳng khác
-          - name: Tìm trung điểm của đoạn thẳng
-          - name: Lấy căn bậc hai độ dài của đoạn thẳng
-  - name: Mở rộng
-    subsections:
-      - name: Tính căn bậc hai của một số phức
-      - name: Chia ba một góc
+
+references:
+  - id: math500
+    text: "Lecture Notes 3: Field theory, MATH 500: Abstract Algebra, Fall 2025, University of Illinois Urbana-Champaign"
+  - id: geometric-mean
+    text: "[Compass and Straightedge Construction of Geometric Mean - planetmath.org](https://planetmath.org/compassandstraightedgeconstructionofgeometricmean)"
 ---
 
 ## Câu hỏi
@@ -193,8 +182,3 @@ Kết quả này cho thấy chỉ với thước thẳng và compa, ta có thể
 Câu hỏi tiếp theo mà ta có thể đặt ra là: làm thế nào để chia ba một góc chỉ sử dụng thước thẳng và compa? Hay nói cách khác, làm thế nào để tìm điểm $$C$$ sao cho tia $$OC$$ tạo thành góc $$\angle AOC = x / 3$$? Tất nhiên là việc chia ba một số góc đặc biệt như $$90^\circ$$ hay $$135^\circ$$ (tương ứng với dựng góc $$30^\circ$$ hay $$45^\circ$$) thì việc chia ba là khả thi. Thế nhưng các nhà toán học ngày xưa đã không thể tìm được một phương pháp tổng quát để làm việc này cho _mọi_ góc cho trước. Ngày nay, ta biết một phương pháp tổng quát như vậy _không thể_ tồn tại.
 
 Nói đơn giản, lý do nằm ở chỗ, giống như cách mà việc chia đôi một góc là tương đương với việc lấy căn bậc hai, việc chia ba một góc lại tương đương với việc lấy căn bậc ba. Tuy nhiên, không phải căn bậc ba nào cũng có thể được tính chỉ với các phép toán cộng trừ nhân chia và phép lấy căn bậc hai (ví dụ $$\sqrt[3]{2}$$ không thể biểu diễn bằng các phép toán đó). Tương ứng, không phải mọi góc đều có thể chia ba chỉ với thước thẳng và compa. Chứng minh chặt chẽ của kết quả này sử dụng các công cụ đại số trừu tượng và nằm ngoài phạm vi của bài viết này, nhưng bạn đọc quan tâm có thể tham khảo thêm trong các tài liệu về lý thuyết trường và đa thức.
-
-## Tham khảo
-
-- Lecture Notes 3: Field theory, MATH 500: Abstract Algebra, Fall 2025, University of Illinois Urbana-Champaign
-- [Compass and Straightedge Construction of Geometric Mean - planetmath.org](https://planetmath.org/compassandstraightedgeconstructionofgeometricmean)

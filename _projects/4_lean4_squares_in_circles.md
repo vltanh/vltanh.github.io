@@ -6,7 +6,7 @@ description: Lean 4 proofs of the smallest circle that holds n unit squares, and
 img: assets/img/lean4-squares-in-circles/front-optimal.svg
 og_image: /assets/img/lean4-squares-in-circles/front-optimal.png
 importance: 4
-category: fun
+category: math
 project_intro: true
 math: true
 icons:

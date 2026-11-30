@@ -1,10 +1,9 @@
 ---
-layout: distill
+layout: post
 title: Hai thế giới
 date: 2019-03-31
 description: Dùng bài toán ném xiên để tìm đường bao của các quỹ đạo và giải thích ranh giới cong giữa hai miền trong một bức tranh giả tưởng.
 lang: vi
-math: true
 zoomable: true
 og_image: /assets/img/2019-03-31_images/two-worlds.png
 tags: math
@@ -13,18 +12,10 @@ giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Bối cảnh
-  - name: Tiếp cận
-    subsections:
-      - name: Phương trình quỹ đạo
-      - name: Tầm bay xa
-      - name: Tầm bay cao
-      - name: Tầm với/Phạm vi
-  - name: Lời kết
-  - name: Phụ lục
+
+references:
+  - id: sgk-vat-ly-10
+    text: "SGK Vật Lý lớp 10"
 ---
 
 ## Bối cảnh
@@ -265,7 +256,3 @@ plt.show()
 ### Phụ lục 2
 
 Mô phỏng bài toán: [Link](https://www.desmos.com/calculator/a5gtcrck6w)
-
-## Tham khảo
-
-1. SGK Vật Lý lớp 10

@@ -6,7 +6,7 @@ description: A from-the-axioms-up Lean 4 formalization of Terence Tao's Analysis
 img: assets/img/lean4-analysis-tao/978-981-19-7261-4.jpeg
 og_image: /assets/img/lean4-analysis-tao/978-981-19-7261-4.jpeg
 importance: 2
-category: fun
+category: math
 project_intro: true
 icons:
   - file: assets/img/icons/lean_logo.svg

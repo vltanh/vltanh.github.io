@@ -1,24 +1,21 @@
 ---
-layout: distill
+layout: post
 title: Nên đánh hay nên hòa
 date: 2019-04-14
 description: Giới thiệu phân tích cạnh tranh qua bài toán thuê ván trượt, từ chiến thuật tất định đến chiến thuật ngẫu nhiên tối ưu.
 lang: vi
-math: true
 tags: math
 categories:
 giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Bối cảnh
-  - name: Tiếp cận
-    subsections:
-      - name: Chiến thuật đơn định
-      - name: Chiến thuật ngẫu nhiên
+
+references:
+  - id: online-algorithms
+    text: "[Online algorithms](http://cs.brown.edu/~claire/Talks/skirental.pdf): Ski rental, Brown University"
+  - id: ski-rental
+    text: "[Ski rental problem](https://en.wikipedia.org/wiki/Ski_rental_problem), Wikipedia"
 ---
 
 ## Bối cảnh
@@ -87,7 +84,7 @@ $$
     \sum_{t=1}^{D} (t-1+b)p_t + D \sum_{j > D} p_j \leq c \min(D, b), \forall D \geq 1.
 $$
 
-Đây là một bài toán quy hoạch tuyến tính vô hạn (do D nhận giá trị vô hạn). Ta có thể chứng minh (xem [1]) bài toán này tương đương với bài toán tối thiểu $c$ sao cho
+Đây là một bài toán quy hoạch tuyến tính vô hạn (do D nhận giá trị vô hạn). Ta có thể chứng minh (xem [@online-algorithms]) bài toán này tương đương với bài toán tối thiểu $c$ sao cho
 
 $$
     \sum_{t=1}^{D} (t-1+b)p_t + D \sum_{D < j \leq b} p_j = Dc, 1 \leq D \leq b.
@@ -112,11 +109,3 @@ $$
 $$
 
 Như vậy, các bô lão có thể đề xuất một **chiến thuật ngẫu nhiên** như sau: tìm phân phối xác suất của $T$ như trên và chọn ngẫu nhiên $t$ từ phân phối đó, cấp lương thực hàng ngày cho $t-1$ ngày đầu và cấp lương thực để tổng tấn công vào ngày thứ $t$. Chiến thuật này cho **tỉ lệ cạnh tranh là 1.535**, tốt hơn cả cho chiến thuật đơn định.
-
-## Tham khảo
-
-1. [Online algorithms](http://cs.brown.edu/~claire/Talks/skirental.pdf): Ski rental, Brown University
-
-2. [Ski rental problem](https://en.wikipedia.org/wiki/Ski_rental_problem), Wikipedia
-
-[1]: http://cs.brown.edu/~claire/Talks/skirental.pdf

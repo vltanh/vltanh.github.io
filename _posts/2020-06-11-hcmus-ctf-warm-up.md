@@ -1,5 +1,5 @@
 ---
-layout: distill
+layout: post
 title: Write-up for HCMUS-CTF Warm-Up Stage
 date: 2020-06-11
 description: Solutions and walkthroughs for the Misc, Forensics, Cryptography, Web, Pwn, and Reverse Engineering challenges from the HCMUS-CTF Warm-Up Stage.

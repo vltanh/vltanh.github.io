@@ -1,26 +1,15 @@
 ---
-layout: distill
+layout: post
 title: Hồi quy Softmax hay Tôi đã tốn một buổi chiều thứ Tư như thế nào?
 date: 2021-06-16
 description: Xây dựng hồi quy Softmax cho bài toán phân lớp đơn nhãn, từ hàm mất mát cross-entropy đến lan truyền xuôi, lan truyền ngược, và cài đặt.
 lang: vi
-math: true
 tags: math
 categories:
 giscus_comments: true
 
 authors:
   - name: The-Anh Vu-Le
-    affiliations:
-      name:
-toc:
-  - name: Bài toán Phân lớp Đơn nhãn
-  - name: Mô hình Hồi quy Softmax
-  - name: Áp dụng
-  - name: Cài đặt
-    subsections:
-      - name: Hướng xuôi
-      - name: Hướng ngược
 ---
 
 ```

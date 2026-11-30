@@ -6,7 +6,7 @@ description: A Lean 4 proof that Romik's ambidextrous sofa is the largest shape 
 img: assets/img/lean4-ambidextrous-sofa/hallways.svg
 og_image: /assets/img/lean4-ambidextrous-sofa/hallways.png
 importance: 7
-category: fun
+category: math
 project_intro: true
 math: true
 icons:

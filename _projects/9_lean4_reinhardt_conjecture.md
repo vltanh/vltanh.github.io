@@ -6,7 +6,7 @@ description: A Lean 4 proof that Reinhardt's smoothed octagon packs the plane wo
 img: assets/img/lean4-reinhardt-conjecture/octagon-tiling.svg
 og_image: /assets/img/lean4-reinhardt-conjecture/octagon-tiling.png
 importance: 9
-category: fun
+category: math
 project_intro: true
 math: true
 icons:
