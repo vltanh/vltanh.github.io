@@ -19,9 +19,12 @@
   // The sky ends a little below the header, where the cloud floor sits.
   const FLOOR_ROOM = 20;
   const setUpSky = (sky, header) => {
+    // The height is a whole number of device pixels, so that the foot of the
+    // sky is a clean edge at any zoom level and on any screen.
     const fit = () => {
       const bottom = header.getBoundingClientRect().bottom + window.scrollY;
-      sky.style.setProperty("--sky-h", `${Math.round(bottom + FLOOR_ROOM)}px`);
+      const ratio = window.devicePixelRatio || 1;
+      sky.style.setProperty("--sky-h", `${Math.round((bottom + FLOOR_ROOM) * ratio) / ratio}px`);
     };
 
     fit();

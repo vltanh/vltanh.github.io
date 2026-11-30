@@ -325,7 +325,7 @@ The shapes are those of the sky: capsules, discs and rounded rectangles.
 - **Inner corners** (8px): an open abstract, the ends of a hovered table row, thumbnails. Inline code has 6px.
 - **Borders:** 1px. A hairline around cards and round buttons; Slate Haze around outline capsules. There are no rules between rows. The one rule in a post is a short centred line (4rem wide, 2px).
 - **Drawn by hand:** the brush stroke under a page title and under the contact line, and the arrow that points at the portrait. Each is a single SVG path with round ends, filled with the accent.
-- **The mounds:** rounded rectangles, tall and low in turn, repeated across the page as a mask. They end the sky and begin the footer.
+- **The mounds:** rounded rectangles of several widths and heights on a level base, repeated across the page as a mask. They end the sky and begin the footer. At the foot of the sky they are cut out of it, so that they are the page itself showing through.
 - **The pig:** a capsule body, a snout, an ear, four legs and a curl of tail, in the colour of the sun by day and of the moon at night.
 
 ## Components
@@ -378,14 +378,14 @@ Lora italic behind a 12px disc, 0.7rem apart: Sun Peach by day, Moon Cream at ni
 
 ### Page Title
 
-The title stands on the sky in Lora italic. Under it runs a brush stroke in the accent (2.7em long, sized in em so that it keeps its proportion to the title), and on the stroke walks the pig, rocking gently (a 2.8s loop). The pig hops once when the pointer reaches the header. On the home page the nickname follows the name in Caveat, raised and turned a little, as if added by hand.
+The title stands on the sky in Lora italic. Under it runs a brush stroke in the accent at half strength (2.7em long, sized in em so that it keeps its proportion to the title), and on the stroke walks the pig, rocking gently (a 2.8s loop). The pig hops once when the pointer reaches the header. On the home page the nickname follows the name in Caveat, raised and turned a little, as if added by hand.
 
 ### The Sky
 
 A band of solid sky colour behind the page header, with nothing in it that is not a flat shape.
 
 - **Clouds:** groups of capsules that drift from left to right, each at its own slow pace. Near clouds are Cloud White, far ones Far Cloud.
-- **Sun and moon** (home page): a large disc of Sun Peach, a little more than half of it above the clouds. In the dark theme it sinks below the mounds, gathering speed (0.65s, `cubic-bezier(0.5, 0, 0.9, 0.5)`), while a crescent of Moon Cream rises (0.9s, `cubic-bezier(0.16, 1, 0.3, 1)`).
+- **Sun and moon** (home page): a large disc of Sun Peach, a little more than half of it above the clouds. In the dark theme it sinks below the mounds, gathering speed (0.65s, `cubic-bezier(0.5, 0, 0.9, 0.5)`), while a crescent of Moon Cream rises (0.9s, `cubic-bezier(0.16, 1, 0.3, 1)`). The crescent is a disc with its bite cut out by a mask, so that the sky shows through the bite.
 - **Stars** (night): small dots that start below the navigation bar, so that none sits among its words, and twinkle slowly. On the home page a shooting star crosses now and then.
 - **The mounds:** the page colour rising into the sky, so that the header runs into the content.
 - **Rest:** the sky stops moving while it is out of view, and all motion stops for a reader who asks for reduced motion.

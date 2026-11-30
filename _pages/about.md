@@ -7,15 +7,11 @@ description: The-Anh Vu-Le (Nah) — fifth-year Ph.D. student at the University 
 keywords: The-Anh Vu-Le, vltanh, UIUC, Tandy Warnow, network science, community detection, graph algorithms, machine learning, PhD student
 # subtitle: <a href='#'>Affiliations</a>. Address. Contacts. Motto. Etc.
 
-og_image: /assets/img/prof_pic.jpg
-og_image_alt: The-Anh Vu-Le profile photo
-og_image_width: 666
-og_image_height: 888
-og_image_type: image/jpeg
-
 profile:
   align: right
   image: prof_pic.jpg
+  image_width: 666 # the size of the photo, which holds its place on the page until it arrives
+  image_height: 888
   image_circular: true # crops the image to make it circular
   gallery:
     - image: prof_pic.jpg
