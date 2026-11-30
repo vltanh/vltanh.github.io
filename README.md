@@ -39,6 +39,8 @@ The look is a flat pastel sky, light by day and starlit at night.
 - [`_sass/_anime.scss`](_sass/_anime.scss) holds the type, lists, cards and other components.
 - [`_sass/_sky.scss`](_sass/_sky.scss), [`_includes/sky.liquid`](_includes/sky.liquid) and [`assets/js/sky.js`](assets/js/sky.js) draw the band of sky behind each page header (a sun or a crescent moon, capsule clouds, stars, and the mounds where the sky meets the page) and the night-sky footer.
 - [`_layouts/post.liquid`](_layouts/post.liquid) and [`_sass/_post.scss`](_sass/_post.scss) lay out and style blog posts, and [`assets/js/post.js`](assets/js/post.js) marks the section being read in a post's contents list.
+- [`_sass/_fonts.scss`](_sass/_fonts.scss) declares the typefaces, whose files are in [`assets/fonts/`](assets/fonts/). The site serves them itself.
+- [`_sass/_icon-subsets.scss`](_sass/_icon-subsets.scss) and the `*.subset.woff2` files hold only the icons in use, so that a page does not download the full icon fonts. [`bin/subset_icon_fonts.py`](bin/subset_icon_fonts.py) writes them again after icons are added or removed; an icon that is not in them still shows, from the full font.
 
 ## Writing a post
 

@@ -28,7 +28,7 @@ profile:
 
 selected_papers: true # includes a list of papers marked as "selected={true}"
 publication_badges: true
-math: true
+math: on_demand # the math is in the abstracts, which are folded; see _includes/plugins/al_math_scripts.liquid
 social: true # includes social icons at the bottom of the page
 
 announcements:

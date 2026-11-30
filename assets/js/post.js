@@ -1,5 +1,6 @@
-// Blog posts: the contents list marks the section being read
-// (see _layouts/post.liquid and the contents styles in _sass/_post.scss).
+// Blog posts (see _layouts/post.liquid and _sass/_post.scss).
+
+// The contents list marks the section being read.
 (() => {
   const contents = document.querySelector(".post-contents");
   if (!contents) {
@@ -67,4 +68,31 @@
   );
   window.addEventListener("resize", mark, { passive: true });
   mark();
+})();
+
+// The comments are fetched when the reader comes near them.
+(() => {
+  const later = document.querySelector(".post-comments__later");
+  if (!later) {
+    return;
+  }
+
+  const show = () => {
+    later.replaceWith(document.importNode(later.content, true));
+  };
+  if (!("IntersectionObserver" in window)) {
+    show();
+    return;
+  }
+
+  const watcher = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        watcher.disconnect();
+        show();
+      }
+    },
+    { rootMargin: "800px 0px" }
+  );
+  watcher.observe(later.parentElement);
 })();
