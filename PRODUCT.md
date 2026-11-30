@@ -41,7 +41,7 @@ The site is one person's own record: research on community detection in large ne
 - The site is built with Jekyll on the al-folio v1 starter. Layouts, includes and styles come from the `al-*` gems; the files under `_layouts/`, `_includes/` and `_sass/` override them, and `.al-folio-overrides.yml` records the overrides.
 - Blog posts use the site's own `post` layout. Math is drawn by MathJax, on the pages that set `math: true`.
 - Each post declares its language (`lang: vi` or `lang: en`).
-- The standalone interactive pages keep their folders in the repository root, because their public addresses depend on it.
+- The standalone interactive pages are kept in `standalone/`, one folder each, and are published at the root of the site, so `standalone/netgen/` is served at `/netgen/`.
 - Secrets (the Cloudflare token, the Turnstile secret) are held by the hosting services and stay out of the repository.
 
 ## Brand Commitments
@@ -57,7 +57,7 @@ The site is one person's own record: research on community detection in large ne
 
 - Publications: `_bibliography/papers.bib`, with citation counts in `_data/citations.yml`.
 - CV: `_data/cv.yml` and `assets/pdf/TheAnh-VuLe-CV.pdf`.
-- Projects: `_projects/`, and the standalone pages in the repository root.
+- Projects: `_projects/`, and the standalone pages in `standalone/`.
 - Blog posts: `_posts/`. News: `_news/`.
 - Photos: `assets/img/prof_pic.jpg` and `assets/img/engaged_cropped.jpg`.
 

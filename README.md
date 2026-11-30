@@ -16,20 +16,19 @@ The container rebuilds the site when a file changes and restarts Jekyll when `_c
 
 ## Where things live
 
-| Path                                                                                                                                 | Contents                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `_pages/`                                                                                                                            | The top-level pages (about, blog, publications, projects, CV, …)   |
-| `_posts/`, `_news/`, `_projects/`                                                                                                    | Blog posts, news items and project pages                           |
-| `_bibliography/`, `_data/`                                                                                                           | Publications in BibTeX, and the data behind the CV and other pages |
-| `_layouts/`, `_includes/`, `_sass/`                                                                                                  | Templates and styles that override the gems                        |
-| `assets/`                                                                                                                            | Images, stylesheets, scripts and PDFs                              |
-| `chess-mc/`, `comdet/`, `heilbronn/`, `morrey/`, `netgen/`, `princess-monster-interval/`, `smoothed-octagon/`, `squares-in-circles/` | Standalone interactive pages, each served at its own path          |
-| `us-elections/`                                                                                                                      | The "If Only They Voted" explorer and its data                     |
-| `functions/`                                                                                                                         | Cloudflare Pages Function that verifies Turnstile tokens           |
-| `_plugins/`, `_scripts/`, `bin/`                                                                                                     | Jekyll plugins, scripts rendered by Jekyll, and helper scripts     |
-| `test/`                                                                                                                              | Integration and visual tests                                       |
-| `docs/`                                                                                                                              | The al-folio guides: installation, customization, architecture     |
-| `lighthouse_results/`                                                                                                                | Lighthouse reports written by the `lighthouse-badger` workflow     |
+| Path                                | Contents                                                                                                                                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_pages/`                           | The top-level pages (about, blog, publications, projects, CV, …)                                                                                                                                |
+| `_posts/`, `_news/`, `_projects/`   | Blog posts, news items and project pages                                                                                                                                                        |
+| `_bibliography/`, `_data/`          | Publications in BibTeX, and the data behind the CV and other pages                                                                                                                              |
+| `_layouts/`, `_includes/`, `_sass/` | Templates and styles that override the gems                                                                                                                                                     |
+| `assets/`                           | Images, stylesheets, scripts and PDFs                                                                                                                                                           |
+| `standalone/`                       | Standalone interactive pages, one folder each, published at the root of the site: `standalone/netgen/` is served at `/netgen/` ([`_plugins/standalone_pages.rb`](_plugins/standalone_pages.rb)) |
+| `functions/`                        | Cloudflare Pages Function that verifies Turnstile tokens                                                                                                                                        |
+| `_plugins/`, `_scripts/`, `bin/`    | Jekyll plugins, scripts rendered by Jekyll, and helper scripts                                                                                                                                  |
+| `test/`                             | Integration and visual tests                                                                                                                                                                    |
+| `docs/`                             | The al-folio guides: installation, customization, architecture                                                                                                                                  |
+| `lighthouse_results/`               | Lighthouse reports written by the `lighthouse-badger` workflow                                                                                                                                  |
 
 ## Design
 
