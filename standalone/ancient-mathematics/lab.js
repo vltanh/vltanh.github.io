@@ -258,7 +258,8 @@
         (k) => {
           const n = 6 * 2 ** k,
             a = PI / n,
-            lo = n * sin(a),
+            // A hexagon inscribed in the unit circle has side one. Drop the rounding error of sin(π/6).
+            lo = n === 6 ? 3 : n * sin(a),
             hi = n * tan(a);
           view(
             poly(regular(136, 127, n, 96 / cos(a), a), rust, peach, 2) +
@@ -375,7 +376,7 @@
           const a = (n * PI) / 180,
             center = [208, 224],
             p = (r) => point(...center, r, PI / 2 - a);
-          const outer = p(150);
+          const outer = p(168);
           view(
             path("M40 224A168 168 0 0 1 376 224Z", faint, aqua) +
               ln(208, 224, 208, 22) +
