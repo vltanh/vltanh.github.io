@@ -1,9 +1,7 @@
 // Exploratory numerical diagrams. The formal statements live in the Lean library.
-(() => {
-  const box = document.querySelector(".lab");
-  if (!box) return;
+document.querySelectorAll(".lab").forEach((box) => {
   const $ = (q) => box.querySelector(q);
-  const slider = $("#knob"),
+  const slider = $("input"),
     num = Number(box.dataset.number);
   const ink = "#194b46",
     rust = "#a64926",
@@ -57,9 +55,78 @@
     return Array.from({ length: n }, (_, i) => point(x, y, r, offset + (2 * PI * i) / n));
   }
   const experiments = {
+    13() {
+      const ratio = 1 + 24 / 60 + 51 / 3600 + 10 / 216000;
+      controls(
+        "Length of one side in steps",
+        1,
+        60,
+        1,
+        30,
+        [
+          ["15 steps", 15],
+          ["30 steps", 30],
+          ["60 steps", 60],
+        ],
+        (n) => {
+          const side = n * 3.3,
+            x = 141 - side / 2,
+            y = 121 - side / 2;
+          view(
+            rect(x, y, side, side, ink, aqua) +
+              ln(x, y + side, x + side, y, rust, 4) +
+              dot(x, y + side, 4, rust) +
+              dot(x + side, y, 4, rust) +
+              txt(141, 249, n + " steps") +
+              txt(399, 63, "Two sides") +
+              txt(399, 93, 2 * n + " steps") +
+              txt(399, 155, "Shortcut", rust) +
+              txt(399, 185, fmt(n * ratio) + " steps", rust),
+            "A straight path runs from the lower left to the upper right of a square.",
+            `The shortcut takes about <b>${fmt(n * ratio)} steps</b>. You save about ${fmt(n * (2 - ratio))} steps. The multiplier stays the same, about 1.4142.`
+          );
+        }
+      );
+    },
+    14() {
+      controls(
+        "Cargo in grams",
+        0,
+        300,
+        10,
+        0,
+        [
+          ["Empty", 0],
+          ["One coin", 50],
+          ["Full load", 300],
+        ],
+        (n) => {
+          const total = n + 200,
+            depth = total * 0.16,
+            base = 134 + depth,
+            top = base - 105;
+          view(
+            rect(30, 134, 245, 93, "none", "#a6d1d5") +
+              path("M30 97V227H275V134M352 115V227H492V115") +
+              rect(353, 226 - depth, 138, depth, "none", "#a6d1d5") +
+              rect(84, top, 138, 105, "none", paper) +
+              rect(84, 134, 138, depth, "none", peach) +
+              path(`M84 ${top}v105h138v-105`, rust, "none", 4) +
+              seq(Math.ceil(n / 50), (i) => rect(107, base - 14 - 14 * i, 92 * Math.min(1, (n - i * 50) / 50), 12, rust, "#e7b967")) +
+              ln(30, 134, 275, 134, ink, 1.6, "6 5") +
+              txt(153, 30, "Boat + cargo") +
+              txt(153, 251, total + " g", rust) +
+              txt(422, 85, "Spilled water") +
+              txt(422, 251, total + " g"),
+            "A floating boat settles lower as cargo is added. The level of the water caught in a cup rises equally.",
+            `The boat weighs <b>${total} grams</b> including cargo. ${n ? "Adding " + n + " grams sends another " + n + " grams of water into the cup." : "Even empty it pushes 200 grams of water into the cup."}`
+          );
+        }
+      );
+    },
     1() {
       controls(
-        "Containers of 480 measures",
+        "Jars in the store",
         1,
         2800,
         1,
@@ -80,13 +147,13 @@
           const d =
             seq(7, (i) => rect(39 + 68 * i, 10, 54, 49, i < left ? rust : faint, i < left ? peach : paper)) +
             txt(270, 91, `${floor(n / 7)} groups of seven · ${left} left over`) +
-            tableRow(135, "First stage", fmt(stage)) +
-            tableRow(179, "Powell’s fraction", fmt(powell)) +
-            tableRow(223, "Blocks of ten", fmt(block));
+            tableRow(135, "Groups of seven", fmt(stage)) +
+            tableRow(179, "57 per 400 scoops", fmt(powell)) +
+            tableRow(223, "684 per ten jars", fmt(block));
           view(
             d,
             "Seven slots show how many containers remain. Three proposed rules give counts below.",
-            `<b>${stage === powell && stage === block ? "All three rules agree." : "The rules give different results."}</b> Open the leftover containers. There are ${fmt(extra)} more full shares of seven, for ${fmt(answer)} in all, with ${rem} measure${rem === 1 ? "" : "s"} left.`,
+            `<b>${stage === powell && stage === block ? "All three rules agree." : "The rules give different results."}</b> Go back to the groups of seven and pool the loose jars. There are ${fmt(extra)} more full shares of seven, for ${fmt(answer)} in all, with ${rem} measure${rem === 1 ? "" : "s"} left.`,
             242
           );
         }
@@ -280,13 +347,13 @@
 
     7() {
       controls(
-        "Rear setback in bu",
+        "Distance behind the rear pole (bu)",
         121,
         143,
         1,
         127,
         [
-          ["Equal views", 123],
+          ["Same distance", 123],
           ["Historical", 127],
           ["Double the gap", 131],
         ],
@@ -314,8 +381,8 @@
             diagram,
             "Schematic of two equal poles. Each sight line extends to the left toward the same peak. Distances are compressed.",
             gap <= 0
-              ? "<b>No positive solution.</b> From farther inland the setback must be longer. Two equal slopes never converge on a peak."
-              : `The extra ${gap} bu of setback correspond to 1,000 bu between poles. The peak stands <b>${fmt(excess + 5)} bu high</b> and lies about ${fmt(dist)} bu from the first pole. Multiply the pole height by 1,000 ÷ ${gap}, then add 5. Diagram compressed for clarity.`,
+              ? "<b>There’s no peak that fits.</b> You must step back farther at the rear pole. Equal distances give parallel lines that never meet."
+              : `The gap grows by ${gap} bu with each drop of 5 bu. The peak stands <b>${fmt(excess + 5)} bu high</b> and lies about ${fmt(dist)} bu from the first pole. Multiply the pole height by 1,000 ÷ ${gap}, then add 5. Distances are compressed in the picture.`,
             239
           );
         }
@@ -402,7 +469,7 @@
     },
     10() {
       controls(
-        "Choose a fraction above one",
+        "Choose a setting",
         11,
         60,
         1,
@@ -419,7 +486,7 @@
           view(
             sq(82, x, aqua, ink) + txt(173, 132, "+") + sq(263, y, peach, rust) + txt(357, 132, "=") + sq(454, 4, paper, ink),
             "Two square areas on the left always sum to the square on the right, which has side four.",
-            `<b>${fmt(x * x, 3)} + ${fmt(y * y, 3)} = 16.</b> ${k === 20 ? "The two exact sides are 16/5 and 12/5." : "Displayed values are rounded."} For your choice t, use sides 8t ÷ (1 + t²) and 4(t² − 1) ÷ (1 + t²). Changing t moves area between the squares.`,
+            `<b>${fmt(x * x, 3)} + ${fmt(y * y, 3)} = 16.</b> ${k === 20 ? "The two exact sides are 16/5 and 12/5." : "Displayed values are rounded."} The numbers inside the sum are areas. Each label under a square tells you how to get its area from its side.`,
             240
           );
         },
@@ -510,4 +577,4 @@
     },
   };
   experiments[num]();
-})();
+});
