@@ -9,10 +9,11 @@
  <link rel="icon" href="emblem.svg" type="image/svg+xml">
  <link rel="preload" href="fonts/Lora_400Regular.woff" as="font" type="font/woff" crossorigin>
  <link rel="preload" href="postcard.webp" as="image">
- <link rel="stylesheet" href="style.css?v=fb61aecb450a">
+ <link rel="stylesheet" href="style.css?v=6eb1b01c9d42">
  <script src="register.js?v=f8f5abcc9803" defer></script>
- <script src="words.js" defer></script>
- <script src="reader.js?v=c9eef241bd2a" defer></script>
+ <script src="words.js?v=de277bc16e18" defer></script>
+ <script src="ink.js?v=261088d40909" defer></script>
+ <script src="reader.js?v=eb07d0960a4b" defer></script>
 </head>
 <body>
 <header><div class="wrap mast">
@@ -22,17 +23,21 @@
     <div class="drop">
      <button class="primary" id="download" aria-controls="downloadMenu" aria-expanded="false" aria-label="Download" title="Download" data-icon="download"><span>Download</span></button>
      <div class="menu" id="downloadMenu" hidden>
+      <button data-icon="text" id="exportSheet" disabled>Transcription · SVG</button>
+      <button data-icon="ink" id="exportInk" disabled>Ink only · SVG</button>
       <button data-icon="text" id="exportText">Bilingual transcript</button>
       <a href="postcard.webp" data-icon="photo" download="postcard.webp">Original photo</a>
      </div>
     </div>
   </div>
 </div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="inkDefinitions"></defs></svg>
 <main class="wrap">
  <section class="viewer" aria-label="Manuscript reader">
   <div id="window">
     <div id="view" tabindex="0" aria-label="Interactive handwriting. Select a word, use the left and right keys to step through the text, or drag to move the image." role="group">
       <canvas id="paper" aria-label="Magnified view of the handwritten Hungarian message"></canvas>
+      <svg id="extraction" style="display:none" role="img" aria-label="Extracted ink contours"><g id="inkGroup"><use id="inkFaint"/><use id="inkBold"/></g></svg>
       <svg id="highlights" aria-hidden="true"><g id="spots"></g></svg>
       <div id="tag" aria-hidden="true"></div>
     </div>
@@ -41,6 +46,7 @@
       <button class="glass" id="layer" aria-controls="layers" aria-expanded="false" aria-label="Choose image view" data-icon="layers"><span id="layerName">Combined view</span><span data-icon="down"></span></button>
       <div class="menu" id="layers" hidden>
         <button data-mode="combined" data-icon="layers"><span>Combined view<small>Compare the aligned ink</small></span></button>
+        <button data-mode="vector" data-icon="ink"><span>Ink only<small>Trace the strokes as vectors</small></span></button>
         <button id="inspectFull" data-icon="stamp" disabled><span>Inspect full stamp<small>See all the ink without highlights</small></span></button>
         <button id="inspectCorner" data-icon="plus" disabled><span>Inspect lower right<small>Zoom in on the stamp ink</small></span></button>
         <button data-mode="map" data-icon="layers"><span>Ink map<small>Card in blue, stamp in rust</small></span></button>
@@ -49,7 +55,8 @@
         <button data-mode="original" data-icon="photo"><span>Original photo<small>As photographed</small></span></button>
       </div>
      </div>
-     <button class="glass" id="restore" role="switch" aria-checked="true" title="Compare the whole stamp with and without smear reduction"><span>Reduce smear</span><i aria-hidden="true"></i></button>
+     <button class="glass filterSwitch" id="faint" role="switch" aria-checked="true" title="Include faint ink in the vector tracing" hidden><span>Faint ink</span><i aria-hidden="true"></i></button>
+     <button class="glass filterSwitch" id="restore" role="switch" aria-checked="true" title="Compare the whole stamp with and without smear reduction"><span>Reduce smear</span><i aria-hidden="true"></i></button>
      <button class="glass" id="expand" title="Expand viewer" aria-label="Expand viewer" data-icon="expand"></button>
     </div>
     <div id="inkKey" hidden><span>Card</span><span>Stamp</span><span>Overlap</span></div>
@@ -109,16 +116,31 @@
 </aside>
 <section class="wrap closeRead" aria-labelledby="compareTitle">
   <h2 id="compareTitle">Where the reading changes</h2>
-  <div class="examples">
-   <div><h3>Comparing the initials</h3><p>The first line reads <button data-pick="0">Hogy</button> <button data-pick="1">Magda</button> <button data-pick="2">után</button>. Compare the M in Magda with the possible initial <button data-pick="31">M.</button> before <button data-pick="32">Pistát</button> on line 11. A dot follows the second capital.</p></div>
-   <div><h3>Taking a step back</h3><p>The stamp preserves much of <button data-pick="16">barátom</button> (my friend) and <button data-pick="21">kellett</button> (had to). Together with <button data-pick="20">odébb</button> and <button data-pick="22">állni</button>, the likely sense is “I had to step aside.” The words before “friend” are badly damaged.</p></div>
-   <div><h3>One disputed letter</h3><p>If line 11 names Pista, <button data-pick="34">szeretted-e</button> asks “did you love him?” The alternative <i lang="hu">szerettél-e</i> leaves the object open. The photograph alone cannot establish whom the writer meant.</p></div>
+  <p class="lead">Select a sample to see it in the full message. Pale blue shows weaker traces. A dark stroke can still belong to an uncertain word.</p>
+  <div class="examples" id="examples">
+   <div><h3>Does Magda appear twice?</h3>
+    <button data-pick="1" data-sample="1"><span>01</span><svg aria-hidden="true"></svg><span lang="hu">Magda</span></button>
+    <button data-pick="26" data-sample="26"><span>09</span><svg aria-hidden="true"></svg><span lang="hu">Magdát?</span></button>
+    <p>Follow the tail of <i>g</i> into the tall <i>d</i> and the oval after it. The second group is tighter and ends in a crossed <i>t</i>. That fits <i lang="hu">Magdát</i>, the object form of Magda. The opening strokes are too faint to be certain.</p>
+   </div>
+   <div><h3>Who loved whom?</h3>
+    <button data-pick="17" data-sample="17"><span>07</span><svg aria-hidden="true"></svg><span lang="hu">szeretett?</span></button>
+    <button data-pick="28" data-sample="28"><span>10</span><svg aria-hidden="true"></svg><span lang="hu">szeretem?</span></button>
+    <p>The openings resemble each other. Two uprights on line 7 suggest <i lang="hu">-tt</i>, “loved”. A low ending on line 10 suggests <i lang="hu">-m</i>, “I love”. Line 6 may mention a friend, but the <button data-pick="15">gap before <i lang="hu">barátom</i></button> remains open.</p>
+   </div>
+   <div><h3>One letter changes the question</h3>
+    <button data-pick="29" data-sample="29"><span>10</span><svg aria-hidden="true"></svg><span lang="hu">Szereted-e?</span></button>
+    <button data-pick="34" data-sample="34"><span>12</span><svg aria-hidden="true"></svg><span lang="hu">szeretted-e?</span></button>
+    <p>If the intervening name is <button data-pick="32" lang="hu">Pistát</button>, a final <i>d</i> fits “did you ever love him?” An <i>l</i> gives <i lang="hu">szerettél-e</i> and leaves the object open. The tail from the line above makes the two difficult to distinguish.</p>
+   </div>
   </div>
   <details><summary>Sources and method</summary>
   <p>The photograph is the source for the word positions. I checked possible readings against the original discussion and suggestions from Hungarian readers. Some comments use machine transcriptions, and readers disagree about the damaged passages. Dotted words are proposals.</p>
   <p>The card stays fixed. I matched small patches of handwriting on the mirrored stamp to the card and used the matching strokes to correct for the curl of the stamp. The match is least certain at the fold and where little ink survives.</p>
   <p>Doubled strokes appear across the stamp. The second impression shifts in different directions near the top and bottom. I used matching strokes on the card to estimate how far apart the two impressions are and how their strengths vary. <strong>Reduce smear</strong> uses these measurements to separate the impressions in the stamp ink. It estimates a clearer trace from the stamp alone. Choose <strong>Both</strong> to combine it with the card.</p>
   <p>Where ink has spread into a solid patch, the original pen strokes remain uncertain. The filter can weaken a faint mark or make a gap look sharper. Switch it off to compare the same area. The ink map, photo views and word close-ups stay uncorrected.</p>
+  <p><strong>Ink only</strong> estimates the paper colour in a 23 × 23 pixel neighbourhood. It measures blue colour and local darkening on each surface, corrects the stamp for the displaced impression and traces the ink boundaries with marching squares. The two shades represent contrast levels. Dark ink can include merging strokes. Light ink can include paper fibres.</p>
+  <p>The outline algorithm never sees the proposed letters. The ink SVG contains only the selected paths on a transparent background. The transcription SVG pairs both surfaces with a separate, editable text layer. Brackets mark tentative readings. An ellipsis marks a gap of unknown length. Neither export restores ink lost from both surfaces.</p>
   <div id="sources"></div></details>
 </section>
 <div class="sr" role="status" id="announcer"></div>
@@ -130,6 +152,9 @@
  <h3>Follow the handwriting</h3>
  <p>Select a word on the image or in the text. Play steps through all 13 lines, including damaged passages. Drag to pan, pinch to zoom, or use the controls on the image.</p>
  <p>Choose <strong>EN</strong> for an English reading. Some words change order in English. The highlight follows the Hungarian order. The English lines group words by meaning. In <strong>Original photo</strong>, you can also select three fragments outside the stamp.</p>
+ <h3>Isolate the ink</h3>
+ <p>Choose <strong>Ink only</strong> in the image menu. Compare Card, Both and Stamp. Turn <strong>Faint ink</strong> off to isolate the strongest marks. The stamp correction is always applied in this view.</p>
+ <p>Under <strong>Download</strong>, choose <strong>Ink only · SVG</strong> to save the displayed vector layer, or <strong>Transcription · SVG</strong> for both traces with the reading alongside. In other views the ink download includes both surfaces and faint marks.</p>
  <h3>What survives</h3>
  <p><span class="dotted">Dotted underlines</span> mark tentative readings. Choose <strong>Visible letters only</strong> to hide proposed completions. An ellipsis marks lost letters and <strong>[…]</strong> marks a group with no secure reading. The transcription keeps the visible line breaks, with accents and punctuation supplied where helpful. The question mark starts the last handwritten line.</p>
  <p>Choose <strong>Inspect full stamp</strong> to see the whole impression without highlights. Toggle <strong>Reduce smear</strong> to compare all 13 lines at the same zoom. It adjusts the stamp ink in <strong>Stamp</strong> and <strong>Both</strong>. Choose <strong>Inspect lower right</strong> for a closer look at the last lines.</p>
