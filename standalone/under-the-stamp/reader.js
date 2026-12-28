@@ -31,31 +31,133 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 let mode='combined',language='hu',index=0,preview=null,marks=true,playing=false,rate=1,timer=0
 let zoom=1,panX=0,panY=0,width=0,height=0,baseScale=1,scale=1,origin=[0,0],ready=false
 const view=$('view'),canvas=$('paper'),ctx=canvas.getContext('2d'),photo=new Image(),tag=$('tag')
-// Combine the two sampled colour densities in card coordinates.
-// The map contains only colour measurements from the two sources.
-const inkMap=document.createElement('canvas')
-function makeInkMap(card,stamp) {
- inkMap.width=410;inkMap.height=360
- const g=inkMap.getContext('2d'),out=g.createImageData(410,360)
- function blue(a,x,y){
-   const k=4*(y*450+x),r=a[k],v=a[k+1],b=a[k+2]
-   if(b<r-14)return 0
-   return clamp((.91*(b-r)+.26*(b-v)+.61*(201-r)-1)/120,0,1)
+// All channels are sampled in the same coordinate system. No letter
+// contours or transcription guesses contribute to the image.
+function readInk(card,stamp){
+ const W=410,H=360,N=W*H
+ const field=()=>new Float32Array(N)
+ const C=field(),S=field()
+ function ramp(x,lo,hi){
+   const t=clamp((x-lo)/(hi-lo),0,1)
+   return t*t*(3-2*t)
  }
- for(let y=0;y<360;y++)for(let x=0;x<410;x++){
-   const [u,v]=stampAt(x,y),a=Math.floor(u),b=Math.floor(v),tx=u-a,ty=v-b
-   let s=(1-ty)*((1-tx)*blue(stamp,a,b)+tx*blue(stamp,a+1,b))+ty*((1-tx)*blue(stamp,a,b+1)+tx*blue(stamp,a+1,b+1))
-   if(u<30||v<24||v>331||u>412||y<5||x<9||x>405||y>350)s=0
-   const c=blue(card,x,y),k=(y*410+x)*4
-   out.data[k]=251*(1-.88*c)*(1-.18*s)
-   out.data[k+1]=249*(1-.65*c)*(1-.67*s)
-   out.data[k+2]=242*(1-.21*c)*(1-.84*s)
-   out.data[k+3]=255
+ function smooth(a,r){
+   const mid=field(),out=field()
+   for(let y=0;y<H;y++){
+     const i=y*W
+     let total=0
+     for(let x=-r;x<W;x++){
+       if(x+r<W)total+=a[i+x+r]
+       if(x>r)total-=a[i+x-r-1]
+       if(x>=0)mid[i+x]=total/(1+Math.min(r,x)+Math.min(r,W-1-x))
+     }
+   }
+   for(let x=0;x<W;x++){
+     let total=0
+     for(let y=-r;y<H;y++){
+       if(y+r<H)total+=mid[(y+r)*W+x]
+       if(y>r)total-=mid[(y-r-1)*W+x]
+       if(y>=0)out[y*W+x]=total/(1+Math.min(r,y)+Math.min(r,H-1-y))
+     }
+   }
+   return out
  }
- g.putImageData(out,0,0)
+ // Restrict the stamp to the paper that is facing the camera. Taper
+ // the edge of the turned-up corner and exclude the wood and its shadow.
+ function mask(u,v){
+   const curl=ramp(u+.19*(v-55),103,122)
+   const left=Math.max(curl,ramp(v-.16*(u-60),98,114))
+   return left*ramp(u,25,36)*ramp(v,21,31)*ramp(v,332,323)*ramp(u,401,388)
+ }
+ function blue(data,p,onStamp){
+   const r=data[p],g=data[p+1],b=data[p+2]
+   const hue=.75*(b-r)+.4*(b-g)
+   const tone=onStamp?238-r:220-r
+   const chroma=onStamp?hue-10:hue+12
+   return Math.max(0,(chroma*.78+tone*.51)*ramp(chroma,-19,15))
+ }
+ const raw=new Float32Array(stamp.length/4)
+ for(let i=0;i<raw.length;i++)raw[i]=blue(stamp,i*4,true)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const i=y*W+x
+   C[i]=blue(card,i*4,false)
+   const [u,v]=stampAt(x+.5,y+.5),a=Math.floor(u-.5),b=Math.floor(v-.5)
+   const k=b*450+a,tx=u-.5-a,ty=v-.5-b
+   const top=raw[k]+tx*(raw[k+1]-raw[k]),bottom=raw[k+450]+tx*(raw[k+451]-raw[k+450])
+   S[i]=(top+ty*(bottom-top))*mask(u,v)
+ }
+ // Remove slow changes in the two different paper tones before measuring
+ // ink. A little local contrast keeps narrow pen strokes from filling in.
+ function normalise(f,stamp){
+   const base=smooth(smooth(f,7),5),near=smooth(f,1)
+   const out=field()
+   for(let i=0;i<N;i++){
+     const signal=f[i]+.4*(f[i]-near[i])-.62*base[i]-(stamp?7:4)
+     out[i]=ramp(signal,-6,stamp?95:89)**.72
+   }
+   return out
+ }
+ const c=normalise(C,false),s=normalise(S,true)
+ // Some of the stamp also carries a displaced repeat of a stroke.
+ // Favour the sharper card where it still has ink, especially if
+ // a corresponding pen stroke appears at the repeat offset. Never
+ // copy pixels from a neighbouring position into the merged image.
+ const cw=smooth(smooth(c,6),5),local=smooth(c,1),merged=field()
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const i=y*W+x
+   const dx=.044*(y-153),dy=.053*(260-x)
+   const ex=Math.round(x+dx),ey=Math.round(y+dy)
+   const echo=ex>=0&&ex<W&&ey>=0&&ey<H?local[ey*W+ex]*ramp(dx*dx+dy*dy,12,40):0
+   const weight=ramp(cw[i],.018,.17)
+   const gain=(1-.80*weight)*(1-.80*echo)
+   const a=c[i],b=s[i]*gain
+   merged[i]=Math.max(a,b)+.22*Math.min(a,b)*(1-Math.max(a,b))
+ }
+ return {c,s,merged}
 }
 
-const stamped=document.createElement('canvas')
+const plates={}
+let plate='merged'
+function combine(){
+ const W=410,H=360
+ const scratch=document.createElement('canvas')
+ scratch.width=450;scratch.height=H
+ const ctx=scratch.getContext('2d',{willReadFrequently:true})
+ ctx.setTransform(-1,0,0,1,800,-300)
+ ctx.drawImage(photo,0,0)
+ const stamp=ctx.getImageData(0,0,450,H).data
+ ctx.setTransform(0,1,-1,0,1055,-390)
+ ctx.drawImage(photo,0,0)
+ const card=ctx.getImageData(0,0,W,H).data
+ const ink=readInk(card,stamp)
+ for(const key of ['merged','c','s','map']){
+   const layer=plates[key]=document.createElement('canvas')
+   layer.width=W;layer.height=H
+   const g=layer.getContext('2d'),out=g.createImageData(W,H),rgb=out.data
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+     const i=y*W+x,p=i*4
+     if(key==='map'){
+       // Keep both measurements in the map, including displaced repeats.
+       const c=ink.c[i],s=ink.s[i],both=c*s
+       const bg=(1-c)*(1-s),a=c-both,b=s-both
+       rgb[p]=251*bg+34*a+191*b+30*both
+       rgb[p+1]=249*bg+81*a+79*b+24*both
+       rgb[p+2]=242*bg+177*a+45*b+61*both
+       rgb[p+3]=255
+     }else{
+       // A common paper tone in all three plates lets the eye compare the
+       // same pen strokes without movement or changes in the background.
+       const fibre=clamp(card[p+1]-222,-32,30)*(1-ink.c[i])*.38
+       const value=ink[key][i]
+       rgb[p]=(239+fibre)*(1-value)+25*value
+       rgb[p+1]=(231+fibre)*(1-value)+56*value
+       rgb[p+2]=(207+fibre)*(1-value)+118*value
+       rgb[p+3]=255*clamp(Math.min(x,W-1-x,y,H-1-y)/6,0,1)
+     }
+   }
+   g.putImageData(out,0,0)
+ }
+}
 let tracesOnly=false,initial=true
 const outside=[
  {hu:'…-LAP',en:'printed fragment',note:'Only the end of the printed heading is in the frame. The dash is visible before LAP.',x1:0,y1:724,x2:169,y2:796},
@@ -68,19 +170,33 @@ const selected=()=>allWords[preview??extra??index]
 function geometry(){
  let size
  if(mode==='original'){origin=[576,768];size=[1152,1536]}
- else if(mode==='map'){origin=[205,189];size=[460,width<450?563:500]}
- else if(mode==='card'){origin=[205,177];size=[484,width<420?508:466]}
+ else if(mode!=='stamp'){
+   origin=[205,180]
+   const margin=width<485?(mode==='map'?138:100):(mode==='map'?158:116)
+   size=[438,360*height/Math.max(125,height-margin)]
+ }
  else{origin=[225,175];size=[530,478]}
  baseScale=Math.min(width/size[0],height/size[1]);scale=baseScale*zoom
 }
 function screen(x,y){return [(x-origin[0])*scale+width/2+panX,(y-origin[1])*scale+height/2+panY]}
+// Sample both long edges. A wide word can cross several spline cells.
+function stampOutline({x1,y1,x2,y2}){
+ const n=Math.ceil((x2-x1)/16),top=[],bottom=[]
+ for(let j=0;j<=n;j++){
+   const x=x1+(x2-x1)*(j/n)
+   top.push(stampAt(x,y1))
+   bottom.push(stampAt(x,y2))
+ }
+ return top.concat(bottom.reverse())
+}
 function regions(w){
  const {x1,y1,x2,y2}=w
  const card=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]]
  if(w.extra)return [card]
- const stamp=card.map(([x,y])=>stampAt(x,y))
+ if(mode!=='original'&&mode!=='stamp')return [card]
+ const stamp=stampOutline(w)
  if(mode==='original')return [card.map(([x,y])=>[390+y,1055-x]),stamp.map(([u,v])=>[800-u,300+v])]
- return [mode==='card'||mode==='map'?card:stamp]
+ return [stamp]
 }
 function bbox(poly){
  const a=poly.map(p=>p[0]),b=poly.map(p=>p[1])
@@ -103,37 +219,6 @@ function ensureVisible(){
  if(b.y<65||b.d>height-58)panY+=height/2-b.cy
  boundPan()
 }
-// Inverse sample the card at the stamp coordinates. Only visible blue strokes
-// are darkened. The underlying image is the mirrored photograph throughout.
-function combine(){
- stamped.width=450;stamped.height=360
- const c=stamped.getContext('2d',{willReadFrequently:true})
- c.setTransform(-1,0,0,1,800,-300);c.drawImage(photo,0,0)
- const stamp=c.getImageData(0,0,450,360)
- c.setTransform(0,1,-1,0,1055,-390);c.drawImage(photo,0,0)
- const card=c.getImageData(0,0,450,360).data
- makeInkMap(card,stamp.data)
- function ink(x,y){
-   const k=(y*450+x)*4,r=card[k],g=card[k+1],b=card[k+2]
-   return clamp(((b-r)*.8+(b-g)*.35+Math.max(0,197-r)*.49-3)/133,0,1)
- }
- for(let v=23;v<333;v++)for(let u=27;u<409;u++){
-   let x=(u-20)/.9,y=(v-27)/.86
-   for(let j=0;j<3;j++){
-     const [a,b]=stampAt(x,y);x+=(u-a)/.9;y+=(v-b)/.86
-   }
-   if(x<12||x>403||y<6||y>346)continue
-   const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j
-   const density=(1-fy)*((1-fx)*ink(i,j)+fx*ink(i+1,j))+fy*((1-fx)*ink(i,j+1)+fx*ink(i+1,j+1))
-   const k=(v*450+u)*4
-   const alpha=density*.87
-   for(let ch=0;ch<3;ch++){
-      const old=stamp.data[k+ch]
-      stamp.data[k+ch]=old-alpha*Math.max(0,old-[20,46,113][ch])
-   }
- }
- c.putImageData(stamp,0,0)
-}
 function draw(){
  if(!ready||!width)return
  geometry();boundPan()
@@ -142,11 +227,11 @@ function draw(){
  ctx.fillStyle=mode==='map'?'#fbf9f2':'#373633';ctx.fillRect(0,0,width,height)
  ctx.translate(dx,dy);ctx.scale(scale,scale);ctx.imageSmoothingQuality='high'
  if(mode==='original'){ctx.drawImage(photo,0,0)}
- else if(mode==='map'){ctx.drawImage(inkMap,0,0)}
- else if(mode==='card'){ctx.transform(0,1,-1,0,1055,-390);ctx.drawImage(photo,0,0)}
+ else if(mode==='map'){ctx.drawImage(plates.map,0,0)}
+ else if(mode==='stamp'){ctx.transform(-1,0,0,1,800,-300);ctx.drawImage(photo,0,0)}
  else {
-   ctx.save();ctx.transform(-1,0,0,1,800,-300);ctx.drawImage(photo,0,0);ctx.restore()
-   if(mode==='combined')ctx.drawImage(stamped,0,0)
+   ctx.save();ctx.transform(0,1,-1,0,1055,-390);ctx.drawImage(photo,0,0);ctx.restore()
+   if(mode==='combined')ctx.drawImage(plates[plate],0,0)
  }
  $('zoom').textContent=Math.round(100*zoom)+'%'
  $('less').disabled=zoom<=1;$('more').disabled=zoom>=5
@@ -184,7 +269,7 @@ function detail(){
  for(const type of ['card','stamp']){
     const node=$(type+'Sample'),g=node.getContext('2d'),card=type==='card'
     const corners=[[w.x1,w.y1],[w.x2,w.y1],[w.x2,w.y2],[w.x1,w.y2]]
-    const b=bbox(card?corners:corners.map(p=>stampAt(...p)))
+    const b=bbox(card?corners:stampOutline(w))
     node.width=Math.round(node.clientWidth*2);node.height=Math.round(node.clientHeight*2)
     const f=Math.min(node.width/(b.w+14),node.height/(b.h+9))
     g.translate(node.width/2,node.height/2);g.scale(f,f);g.translate(-b.cx,-b.cy)
@@ -217,9 +302,14 @@ function stepZoom(mult){
  ensureVisible();draw()
 }
 function changeMode(next){
+ const shareFrame=['combined','card','map'].includes(mode)&&['combined','card','map'].includes(next)
  extra=null;$('outside').hidden=next!=='original'
- $('inkKey').hidden=next!=='map';mode=next;$('window').dataset.mode=next;zoom=1;panX=0;panY=0;preview=null
- for(const b of $$('[data-mode]')){
+ $('compare').hidden=next!=='combined'
+ $('inkKey').hidden=next!=='map'
+ mode=next;$('window').dataset.mode=next
+ if(!shareFrame){zoom=1;panX=0;panY=0}
+ preview=null
+ for(const b of $$('#layers [data-mode]')){
    const on=mode===b.dataset.mode;b.setAttribute('aria-pressed',on)
    if(on){$('layerName').textContent=b.querySelector('span').firstChild.textContent;$('layer').querySelector('svg').outerHTML=icon(b.dataset.icon)}
  }
@@ -409,7 +499,13 @@ for(const b of $$('[aria-controls]')){
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.drop'))closeMenus()})
 document.addEventListener('focusin',e=>{if(!e.target.closest('.drop'))closeMenus()})
 for(const b of $$('[data-extra]'))b.onclick=()=>select(words.length+Number(b.dataset.extra))
-for(const b of $$('[data-mode]'))b.onclick=()=>changeMode(b.dataset.mode)
+for(const b of $$('#layers [data-mode]'))b.onclick=()=>changeMode(b.dataset.mode)
+for(const b of $$('[data-plate]'))b.onclick=()=>{
+ plate=b.dataset.plate
+ for(const t of $$('[data-plate]'))t.setAttribute('aria-pressed',String(t===b))
+ draw()
+ $('announcer').textContent=({c:'Aligned card ink',merged:'Both ink traces',s:'Aligned stamp ink'})[plate]
+}
 for(const b of $$('[data-lang]'))b.onclick=()=>{
  language=b.dataset.lang;tracesOnly=false;preview=null;transcript();detail();revealLine()
 }
