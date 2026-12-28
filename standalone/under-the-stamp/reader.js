@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id)
 const $$=sel=>[...document.querySelectorAll(sel)]
 const paths={
+ ink:'<path d="m3 21 3-11 10-5 3 3-5 10Z"/><path d="m3 21 6.5-6.5M14 4l2-2 6 6-2 2"/><circle cx="11" cy="13" r="2"/>',
  book:'<path d="M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14"/>',
  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
  layers:'<path d="m3 7 9-5 9 5-9 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
@@ -139,6 +140,75 @@ function readInk(card,stamp){
  return {c,s,merged,clean,blend}
 }
 
+const shapes={}
+let contrastInput=null,fields=null,faint=true
+function svgElement(type,attributes,parent){
+ const el=document.createElementNS('http://www.w3.org/2000/svg',type)
+ for(const [k,v] of Object.entries(attributes))el.setAttribute(k,v)
+ parent.append(el)
+ return el
+}
+function pathsFor(key){
+ if(!shapes[key]){
+   if(!fields){
+     const {c,clean,both}=separate(...contrastInput)
+     fields={c,s:clean,merged:both}
+     contrastInput=null
+   }
+   const v=shapes[key]=vectorize(fields[key])
+   delete fields[key]
+   for(const tone of ['light','dark']){
+     svgElement('path',{id:'path-'+key+'-'+tone,'fill-rule':'evenodd',fill:tone==='light'?'#8b9db8':'#18396c',d:v[tone]},$('inkDefinitions'))
+   }
+ }
+ return shapes[key]
+}
+function showVectors(dx,dy){
+ pathsFor(plate)
+ const svg=$('extraction')
+ if(svg.dataset.source!==plate){
+   svg.dataset.source=plate
+   $('inkFaint').setAttribute('href','#path-'+plate+'-light')
+   $('inkBold').setAttribute('href','#path-'+plate+'-dark')
+   svg.setAttribute('aria-label',inkLayers[plate]+' · extracted ink contours')
+ }
+ $('inkFaint').setAttribute('visibility',faint?'visible':'hidden')
+ $('inkGroup').setAttribute('transform','translate('+dx+' '+dy+') scale('+scale+')')
+}
+function samplePairs(){
+ if(!ready||$('examples').dataset.set)return
+ $('examples').dataset.set='yes'
+ pathsFor('merged')
+ for(const b of $$('[data-sample]')){
+   const i=Number(b.dataset.sample),w=words[i],svg=b.querySelector('svg')
+   const x=w.x1-1,y=w.y1-1
+   const width=w.x2-w.x1+2,height=w.y2-w.y1+2
+   svg.setAttribute('viewBox',[x,y,width,height].join(' '))
+   const clip=svgElement('clipPath',{id:'sample-'+i},svg)
+   svgElement('rect',{x,y,width,height},clip)
+   const crop=svgElement('g',{'clip-path':'url(#sample-'+i+')'},svg)
+   for(const tone of ['light','dark'])svgElement('use',{href:'#path-merged-'+tone},crop)
+ }
+}
+$('faint').onclick=()=>{
+ faint=!faint
+ $('faint').setAttribute('aria-checked',String(faint))
+ draw()
+}
+function saveSVG(name,xml){
+ const link=document.createElement('a')
+ link.download=name+'.svg'
+ link.href=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'}))
+ document.body.append(link);link.click();link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+$('exportSheet').onclick=()=>saveSVG('under-the-stamp-transcription',transcriptionSheet(pathsFor('merged')))
+$('exportInk').onclick=()=>{
+ const key=mode==='vector'?plate:'merged',withFaint=mode!=='vector'||faint
+ const suffix=(key==='merged'?'':'-'+(key==='c'?'card':'stamp'))+(withFaint?'':'-strong')
+ saveSVG('under-the-stamp-ink'+suffix,inkSheet(pathsFor(key),key,withFaint))
+}
+
 const plates={}
 let plate='merged',reduce=true
 function combine(){
@@ -152,6 +222,7 @@ function combine(){
  ctx.setTransform(0,1,-1,0,1055,-390)
  ctx.drawImage(photo,0,0)
  const card=ctx.getImageData(0,0,W,H).data
+ contrastInput=[card,stamp]
  const ink=readInk(card,stamp)
  for(const key of ['merged','c','s','map','clean','blend']){
    const layer=plates[key]=document.createElement('canvas')
@@ -249,7 +320,8 @@ function draw(){
  ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
  ctx.fillStyle=mode==='map'?'#fbf9f2':'#373633';ctx.fillRect(0,0,width,height)
  ctx.translate(dx,dy);ctx.scale(scale,scale);ctx.imageSmoothingQuality='high'
- if(mode==='original'){ctx.drawImage(photo,0,0)}
+ if(mode==='vector'){showVectors(dx,dy)}
+ else if(mode==='original'){ctx.drawImage(photo,0,0)}
  else if(mode==='map'){ctx.drawImage(plates.map,0,0)}
  else if(mode==='stamp'){ctx.transform(-1,0,0,1,800,-300);ctx.drawImage(photo,0,0)}
  else {
@@ -276,9 +348,9 @@ function highlight(){
  const visible=boxes.map(bbox).filter(b=>b.r>0&&b.x<width&&b.d>0&&b.y<height)
  if(!visible.length)return
  const b=visible.at(-1)
- tag.hidden=false;tag.textContent=tracesOnly&&!w.extra?w.traces:w.hu+(w.uncertain?'?':'');tag.lang='hu'
+ tag.hidden=false;tag.textContent=tracesOnly&&!w.extra?w.traces:w.hu+(w.uncertain&&!w.lost?'?':'');tag.lang='hu'
  const tw=tag.offsetWidth,th=tag.offsetHeight,tx=clamp(b.cx,tw/2+8,width-tw/2-8)
- const right=$('expand').offsetWidth+$('restore').offsetWidth+36
+ const right=$('expand').offsetWidth+$('restore').offsetWidth+$('faint').offsetWidth+36
  const lower=b.y-th<12||((tx-tw/2<$('layer').offsetWidth+24||tx+tw/2>width-right)&&b.y-th<69)
  const fl=lower&&b.d+th>height-60
  tag.className=fl?'floating':lower?'below':''
@@ -289,8 +361,8 @@ function detail(){
  const w=allWords[extra??index]
  for (const f of $$('#detail figure'))f.hidden=!!w.extra
  $('wordTitle').textContent=tracesOnly&&!w.extra?w.traces:w.hu
- $('ref').textContent=w.extra?'Outside the stamp':'Line '+String(w.line).padStart(2,'0')+'  ·  '+(w.lost?'Context only':w.uncertain?'Tentative reading':'Clear reading')
- $('meaning').textContent=tracesOnly&&w.uncertain&&!w.extra?'Proposed · '+w.hu:w.en
+ $('ref').textContent=w.extra?'Outside the stamp':'Line '+String(w.line).padStart(2,'0')+'  ·  '+(w.lost?'Unresolved passage':w.uncertain?'Tentative reading':'Clear reading')
+ $('meaning').textContent=tracesOnly&&w.uncertain&&!w.extra&&!w.lost?'Proposed · '+w.hu:w.en
  $('note').textContent=w.note
  if(!ready||w.extra)return
  for(const type of ['card','stamp']){
@@ -329,9 +401,11 @@ function stepZoom(mult){
  ensureVisible();draw()
 }
 function changeMode(next){
- const shareFrame=['combined','card','map'].includes(mode)&&['combined','card','map'].includes(next)
+ const shareFrame=['combined','card','map','vector'].includes(mode)&&['combined','card','map','vector'].includes(next)
  extra=null;$('outside').hidden=next!=='original'
- $('compare').hidden=next!=='combined'
+ $('compare').hidden=next!=='combined'&&next!=='vector'
+ $('extraction').style.display=next==='vector'?'block':'none'
+ $('faint').hidden=next!=='vector'
  $('restore').hidden=next!=='combined'||plate==='c'
  $('inkKey').hidden=next!=='map'
  mode=next;$('window').dataset.mode=next
@@ -410,8 +484,8 @@ const rows=lang=>lang==='en'?english:manuscript.map((_,l)=>words.filter(w=>w.lin
 function reading(lang,annotate=true){
  return rows(lang).map(line=>line.map(([i,value])=>{
    const w=words[i],s=value||w.en
-   if(!w.uncertain||!annotate||lang==='traces')return s
-   const suffix=s.match(/[.,]$/)?.[0]??''
+   if(!w.uncertain||!annotate||lang==='traces'||w.lost)return s
+   const suffix=s==='M.'?'':s.match(/[.,]$/)?.[0]??''
    return '['+s.slice(0,s.length-suffix.length)+']'+suffix
  }).join(' ').replace(' ?','?')).join('\n')
 }
@@ -433,7 +507,7 @@ function transcript(){
     const w=words[i],text=value||w.en
     const b=document.createElement('button')
     b.type='button';b.dataset.idx=i;if(companion!==undefined)b.dataset.other=companion;b.textContent=text
-    b.className='word'+(w.uncertain&&!tracesOnly?' dotted':'')+(tracesOnly&&w.lost?' gap':'')+(text==='?'&&en?' punc':'')
+    b.className='word'+(w.uncertain&&!tracesOnly&&!w.lost?' dotted':'')+(w.lost?' gap':'')+(text==='?'&&en?' punc':'')
     b.setAttribute('aria-label',tracesOnly&&w.lost?'Unreadable passage, line '+w.line:text+(w.uncertain?', uncertain reading':''))
     b.title=tracesOnly&&w.lost?'Unreadable passage':(en?w.hu:w.en)+(w.uncertain?' (uncertain)':'')
     b.onclick=()=>select(i)
@@ -560,6 +634,10 @@ function inspectStamp(corner=false){
 $('inspectFull').onclick=()=>inspectStamp()
 $('inspectCorner').onclick=()=>inspectStamp(true)
 function followView(){
+ if(location.hash==='#ink'){
+   pause();plate='merged';changeMode('vector');setPlate('merged');setZoom(1)
+   select(1,false,false);return
+ }
  if(location.hash==='#stamp'||location.hash==='#lower-right')inspectStamp(location.hash==='#lower-right')
 }
 window.addEventListener('hashchange',followView)
@@ -568,10 +646,16 @@ for(const b of $$('[data-lang]'))b.onclick=()=>{
 }
 $('trace').onchange=()=>{tracesOnly=$('trace').checked;preview=null;transcript();detail()}
 for(const b of $$('[data-pick]'))b.onclick=()=>{
- language='hu';tracesOnly=false;transcript();changeMode('map')
- select(Number(b.dataset.pick))
- if(innerWidth>780)document.querySelector('main').scrollIntoView({block:'center'})
- else revealLine()
+ language='hu';tracesOnly=false;transcript();changeMode('vector');setPlate('merged')
+ setZoom(1);select(Number(b.dataset.pick),false,false)
+ if(ready){
+   const w=selected()
+   zoom=clamp(width*.73/((w.x2-w.x1)*baseScale),1.25,3.2)
+   panX=(origin[0]-(w.x1+w.x2)/2)*zoom*baseScale
+   panY=(origin[1]-(w.y1+w.y2)/2)*zoom*baseScale
+   draw()
+ }
+ document.querySelector('main').scrollIntoView({block:innerWidth>780?'center':'start'})
 }
 for(const [title,href] of sourceLinks){
  const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title
@@ -633,7 +717,14 @@ new ResizeObserver(resize).observe(view)
 photo.onload=()=>{
  combine();ready=true;resize()
  $('inspectFull').disabled=$('inspectCorner').disabled=false
+ $('exportInk').disabled=$('exportSheet').disabled=false
  followView()
+ if('IntersectionObserver' in window){
+   const obs=new IntersectionObserver(entries=>{
+     if(entries.some(e=>e.isIntersecting)){samplePairs();obs.disconnect()}
+   },{rootMargin:'240px'})
+   obs.observe($('examples'))
+ }else samplePairs()
 }
 photo.onerror=()=>notify('The photo could not load. Refresh to try again.')
 photo.src='postcard.webp'
