@@ -1,0 +1,482 @@
+'use strict'
+const $=id=>document.getElementById(id)
+const $$=sel=>[...document.querySelectorAll(sel)]
+const paths={
+ book:'<path d="M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+ layers:'<path d="m3 7 9-5 9 5-9 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',
+ expand:'<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',
+ shrink:'<path d="M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5"/>',
+ plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',
+ eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+ hidden:'<path d="M3 3l18 18M6 6.5 2 12s5 9 14 6.5M10 5Q18 4 22 12l-3 4M9.7 9.8a3.2 3.2 0 0 0 4.5 4.5"/>',
+ back:'<path fill="currentColor" stroke="none" d="M18.8 5.9q0-1.7-1.5-.8l-9 6.1q-1 .8 0 1.6l9 6.1q1.5.9 1.5-.8Z"/><path d="M5.5 5.8v12.4" stroke-width="2.3"/>',
+ play:'<path fill="currentColor" stroke="none" d="M6 4.8Q6 2.7 8 3.7l12 7q2 1.3 0 2.6L8 20.3q-2 1-2-1.1Z"/>',
+ pause:'<path stroke-width="4" d="M8 5.8v12.4M16 5.8v12.4"/>',
+ copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>',
+ text:'<path d="M5 2h10l4 4v16H5zM9 9h5m-5 4h6m-6 4h5"/>',
+ photo:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/><circle cx="8" cy="9" r="1.2"/>',
+ x:'<path d="m6 6 12 12M18 6 6 18"/>',
+ stamp:'<path stroke-dasharray="1 2.5" stroke-width="2.4" d="M3 2h18v20H3z"/><rect x="6" y="5" width="12" height="14"/>',
+ card:'<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M12 5v14m4-11h3v3h-3zM5 11h4m-4 3h4"/>'
+}
+paths.next='<g transform="translate(24 0) scale(-1 1)">'+paths.back+'</g>'
+function icon(name){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+paths[name]+'</svg>'}
+$$('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)))
+function control(id,name,label){
+ const b=$(id);b.innerHTML=icon(name);b.title=label;b.setAttribute('aria-label',label)
+}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+let mode='combined',language='hu',index=0,preview=null,marks=true,playing=false,rate=1,timer=0
+let zoom=1,panX=0,panY=0,width=0,height=0,baseScale=1,scale=1,origin=[0,0],ready=false
+const view=$('view'),canvas=$('paper'),ctx=canvas.getContext('2d'),photo=new Image(),tag=$('tag')
+// Combine the two sampled colour densities in card coordinates.
+// The map contains only colour measurements from the two sources.
+const inkMap=document.createElement('canvas')
+function makeInkMap(card,stamp) {
+ inkMap.width=410;inkMap.height=360
+ const g=inkMap.getContext('2d'),out=g.createImageData(410,360)
+ function blue(a,x,y){
+   const k=4*(y*450+x),r=a[k],v=a[k+1],b=a[k+2]
+   if(b<r-14)return 0
+   return clamp((.91*(b-r)+.26*(b-v)+.61*(201-r)-1)/120,0,1)
+ }
+ for(let y=0;y<360;y++)for(let x=0;x<410;x++){
+   const [u,v]=stampAt(x,y),a=Math.floor(u),b=Math.floor(v),tx=u-a,ty=v-b
+   let s=(1-ty)*((1-tx)*blue(stamp,a,b)+tx*blue(stamp,a+1,b))+ty*((1-tx)*blue(stamp,a,b+1)+tx*blue(stamp,a+1,b+1))
+   if(u<30||v<24||v>331||u>412||y<5||x<9||x>405||y>350)s=0
+   const c=blue(card,x,y),k=(y*410+x)*4
+   out.data[k]=251*(1-.88*c)*(1-.18*s)
+   out.data[k+1]=249*(1-.65*c)*(1-.67*s)
+   out.data[k+2]=242*(1-.21*c)*(1-.84*s)
+   out.data[k+3]=255
+ }
+ g.putImageData(out,0,0)
+}
+
+const stamped=document.createElement('canvas')
+let tracesOnly=false,initial=true
+const outside=[
+ {hu:'…-LAP',en:'printed fragment',note:'Only the end of the printed heading is in the frame. The dash is visible before LAP.',x1:0,y1:724,x2:169,y2:796},
+ {hu:'Ilike',en:'possible name',uncertain:true,note:'This larger word is on the address line. The opening flourish could be a capital I. The rest of the name or address is cropped out.',x1:82,y1:1186,x2:433,y2:1347},
+ {hu:'…n.',en:'partial ending',uncertain:true,note:'A few letters and a period are visible. Both the left and lower edges of the picture interrupt this line.',x1:0,y1:1436,x2:133,y2:1505}
+].map((w,j)=>({...w,i:words.length+j,extra:true}))
+const allWords=[...words,...outside]
+let extra=null
+const selected=()=>allWords[preview??extra??index]
+function geometry(){
+ let size
+ if(mode==='original'){origin=[576,768];size=[1152,1536]}
+ else if(mode==='map'){origin=[205,189];size=[460,width<450?563:500]}
+ else if(mode==='card'){origin=[205,177];size=[484,width<420?508:466]}
+ else{origin=[225,175];size=[530,478]}
+ baseScale=Math.min(width/size[0],height/size[1]);scale=baseScale*zoom
+}
+function screen(x,y){return [(x-origin[0])*scale+width/2+panX,(y-origin[1])*scale+height/2+panY]}
+function regions(w){
+ const {x1,y1,x2,y2}=w
+ const card=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]]
+ if(w.extra)return [card]
+ const stamp=card.map(([x,y])=>stampAt(x,y))
+ if(mode==='original')return [card.map(([x,y])=>[390+y,1055-x]),stamp.map(([u,v])=>[800-u,300+v])]
+ return [mode==='card'||mode==='map'?card:stamp]
+}
+function bbox(poly){
+ const a=poly.map(p=>p[0]),b=poly.map(p=>p[1])
+ const x=Math.min(...a),y=Math.min(...b),r=Math.max(...a),d=Math.max(...b)
+ return {x,y,r,d,cx:(r+x)/2,cy:(d+y)/2,w:r-x,h:d-y}
+}
+function toDisplay(poly){return poly.map(p=>screen(...p))}
+function boundPan(){
+ const [w,h]=mode==='original'?[1152,1536]:mode==='card'?[492,450]:[520,432]
+ const dx=Math.max(0,(scale*w-width)/2+width*.17),dy=Math.max(0,(scale*h-height)/2+height*.2)
+ panX=clamp(panX,-dx,dx);panY=clamp(panY,-dy,dy)
+ if(zoom===1)panX=panY=0
+}
+function ensureVisible(){
+ if(zoom===1)return
+ const list=regions(selected()).map(p=>bbox(toDisplay(p)))
+ const dist=a=>Math.hypot(a.cx-width/2,a.cy-height/2)
+ const b=list.sort((a,b)=>dist(a)-dist(b))[0]
+ if(b.x<18||b.r>width-18)panX+=width/2-b.cx
+ if(b.y<65||b.d>height-58)panY+=height/2-b.cy
+ boundPan()
+}
+// Inverse sample the card at the stamp coordinates. Only visible blue strokes
+// are darkened. The underlying image is the mirrored photograph throughout.
+function combine(){
+ stamped.width=450;stamped.height=360
+ const c=stamped.getContext('2d',{willReadFrequently:true})
+ c.setTransform(-1,0,0,1,800,-300);c.drawImage(photo,0,0)
+ const stamp=c.getImageData(0,0,450,360)
+ c.setTransform(0,1,-1,0,1055,-390);c.drawImage(photo,0,0)
+ const card=c.getImageData(0,0,450,360).data
+ makeInkMap(card,stamp.data)
+ function ink(x,y){
+   const k=(y*450+x)*4,r=card[k],g=card[k+1],b=card[k+2]
+   return clamp(((b-r)*.8+(b-g)*.35+Math.max(0,197-r)*.49-3)/133,0,1)
+ }
+ for(let v=23;v<333;v++)for(let u=27;u<409;u++){
+   let x=(u-20)/.9,y=(v-27)/.86
+   for(let j=0;j<3;j++){
+     const [a,b]=stampAt(x,y);x+=(u-a)/.9;y+=(v-b)/.86
+   }
+   if(x<12||x>403||y<6||y>346)continue
+   const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j
+   const density=(1-fy)*((1-fx)*ink(i,j)+fx*ink(i+1,j))+fy*((1-fx)*ink(i,j+1)+fx*ink(i+1,j+1))
+   const k=(v*450+u)*4
+   const alpha=density*.87
+   for(let ch=0;ch<3;ch++){
+      const old=stamp.data[k+ch]
+      stamp.data[k+ch]=old-alpha*Math.max(0,old-[20,46,113][ch])
+   }
+ }
+ c.putImageData(stamp,0,0)
+}
+function draw(){
+ if(!ready||!width)return
+ geometry();boundPan()
+ const [dx,dy]=screen(0,0)
+ ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
+ ctx.fillStyle=mode==='map'?'#fbf9f2':'#373633';ctx.fillRect(0,0,width,height)
+ ctx.translate(dx,dy);ctx.scale(scale,scale);ctx.imageSmoothingQuality='high'
+ if(mode==='original'){ctx.drawImage(photo,0,0)}
+ else if(mode==='map'){ctx.drawImage(inkMap,0,0)}
+ else if(mode==='card'){ctx.transform(0,1,-1,0,1055,-390);ctx.drawImage(photo,0,0)}
+ else {
+   ctx.save();ctx.transform(-1,0,0,1,800,-300);ctx.drawImage(photo,0,0);ctx.restore()
+   if(mode==='combined')ctx.drawImage(stamped,0,0)
+ }
+ $('zoom').textContent=Math.round(100*zoom)+'%'
+ $('less').disabled=zoom<=1;$('more').disabled=zoom>=5
+ highlight()
+}
+function highlight(){
+ const w=selected();$('spots').replaceChildren();tag.hidden=true
+ if(!ready||!marks||!width)return
+ const boxes=regions(w).map(toDisplay)
+ for(const poly of boxes){
+   const mark=document.createElementNS('http://www.w3.org/2000/svg','polygon')
+   mark.setAttribute('points',poly.map(p=>p.join(',')).join(' '))
+   if(w.lost)mark.setAttribute('stroke-dasharray','5 3')
+   $('spots').append(mark)
+ }
+ const visible=boxes.map(bbox).filter(b=>b.r>0&&b.x<width&&b.d>0&&b.y<height)
+ if(!visible.length)return
+ const b=visible.at(-1)
+ tag.hidden=false;tag.textContent=tracesOnly&&!w.extra?w.traces:w.hu+(w.uncertain?'?':'');tag.lang='hu'
+ const tw=tag.offsetWidth,th=tag.offsetHeight,tx=clamp(b.cx,tw/2+8,width-tw/2-8)
+ const lower=b.y-th<12||((tx-tw/2<$('layer').offsetWidth+24||tx+tw/2>width-70)&&b.y-th<69)
+ const fl=lower&&b.d+th>height-60
+ tag.className=fl?'floating':lower?'below':''
+ tag.style.left=tx+'px';tag.style.top=(fl?height-66:lower?b.d+9:b.y-9)+'px'
+ tag.style.setProperty('--pointer',clamp(b.cx-tx+tw/2,12,tw-12)+'px')
+}
+function detail(){
+ const w=allWords[extra??index]
+ for (const f of $$('#detail figure'))f.hidden=!!w.extra
+ $('wordTitle').textContent=tracesOnly&&!w.extra?w.traces:w.hu
+ $('ref').textContent=w.extra?'Outside the stamp':'Line '+String(w.line).padStart(2,'0')+'  ·  '+(w.lost?'Context only':w.uncertain?'Tentative reading':'Clear reading')
+ $('meaning').textContent=tracesOnly&&w.uncertain&&!w.extra?'Proposed · '+w.hu:w.en
+ $('note').textContent=w.note
+ if(!ready||w.extra)return
+ for(const type of ['card','stamp']){
+    const node=$(type+'Sample'),g=node.getContext('2d'),card=type==='card'
+    const corners=[[w.x1,w.y1],[w.x2,w.y1],[w.x2,w.y2],[w.x1,w.y2]]
+    const b=bbox(card?corners:corners.map(p=>stampAt(...p)))
+    node.width=Math.round(node.clientWidth*2);node.height=Math.round(node.clientHeight*2)
+    const f=Math.min(node.width/(b.w+14),node.height/(b.h+9))
+    g.translate(node.width/2,node.height/2);g.scale(f,f);g.translate(-b.cx,-b.cy)
+    g.save()
+    if(card)g.transform(0,1,-1,0,1055,-390);else g.transform(-1,0,0,1,800,-300)
+    g.drawImage(photo,0,0);g.restore()
+    g.beginPath();g.rect(b.cx-node.width/f,b.cy-node.height/f,2*node.width/f,2*node.height/f)
+    g.rect(b.x-1,b.y-1,b.w+2,b.h+2)
+    g.fillStyle='rgba(28,29,34,.28)';g.fill('evenodd')
+ }
+}
+function resize(){
+ const prev=baseScale
+ width=view.clientWidth;height=view.clientHeight
+ const dpr=clamp(devicePixelRatio,1,3)
+ canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr)
+ geometry()
+ panX*=baseScale/prev;panY*=baseScale/prev
+ draw();detail()
+}
+function setZoom(target,cx=width/2,cy=height/2){
+ target=clamp(target,1,5)
+ const ratio=target/zoom
+ panX=(cx-width/2)*(1-ratio)+panX*ratio;panY=(cy-height/2)*(1-ratio)+panY*ratio
+ zoom=target;draw()
+}
+function stepZoom(mult){
+ const b=bbox(toDisplay(regions(selected())[0]))
+ setZoom(zoom*mult,clamp(b.cx,0,width),clamp(b.cy,0,height))
+ ensureVisible();draw()
+}
+function changeMode(next){
+ extra=null;$('outside').hidden=next!=='original'
+ $('inkKey').hidden=next!=='map';mode=next;$('window').dataset.mode=next;zoom=1;panX=0;panY=0;preview=null
+ for(const b of $$('[data-mode]')){
+   const on=mode===b.dataset.mode;b.setAttribute('aria-pressed',on)
+   if(on){$('layerName').textContent=b.querySelector('span').firstChild.textContent;$('layer').querySelector('svg').outerHTML=icon(b.dataset.icon)}
+ }
+ draw();paint();detail()
+}
+function toggleExpand(){
+ const expanded=document.body.classList.toggle('enlarged')
+ control('expand',expanded?'shrink':'expand',expanded?'Exit expanded view':'Expand viewer')
+ for(const el of $$('header,.script,#detail,.closeRead'))el.inert=expanded
+ resize()
+}
+function toggleMarks(force){
+ marks=force??!marks
+ control('showMarks',marks?'eye':'hidden',marks?'Hide highlights':'Show highlights')
+ $('showMarks').setAttribute('aria-pressed',String(marks));highlight()
+}
+const targetPt=e=>{const r=view.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function hit(x,y){
+ let answer=null,score=Infinity
+ for(const w of mode==="original"?allWords:words){
+  for(const p of regions(w)){
+   const b=bbox(toDisplay(p))
+   if(x<b.x-3||x>b.r+3||y<b.y-3||y>b.d+3)continue
+   const diff=Math.hypot((x-b.cx)/b.w,(y-b.cy)/b.h)
+   if(diff<score){score=diff;answer=w.i}
+  }
+ }
+ return answer
+}
+const pointers=new Map()
+let moved=false,startX=0,startY=0
+function pinch(){
+ const [[x,y],[u,v]]=Array.from(pointers.values())
+ return [Math.max(1,Math.hypot(x-u,y-v)),(x+u)/2,(y+v)/2]
+}
+view.onpointerdown=e=>{
+ if(e.button!==0)return
+ const p=targetPt(e);view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p)
+ moved=pointers.size>1;[startX,startY]=p;hover(null);view.style.cursor='grabbing'
+}
+view.onpointermove=e=>{
+ const [x,y]=targetPt(e)
+ if(!pointers.has(e.pointerId)){
+   if(e.pointerType==='mouse'){
+    const n=hit(x,y);view.style.cursor=n!==null?'pointer':'grab';hover(n)
+   }
+   return
+ }
+ const [ox,oy]=pointers.get(e.pointerId),old=pointers.size===2?pinch():null
+ pointers.set(e.pointerId,[x,y])
+ moved=moved||Math.hypot(x-startX,y-startY)>5
+ if(!moved)return
+ if(old){
+    const [d,cx,cy]=pinch();panX+=cx-old[1];panY+=cy-old[2]
+    setZoom(zoom*d/old[0],cx,cy)
+ }else if(pointers.size===1&&zoom>1){panX+=x-ox;panY+=y-oy;draw()}
+}
+view.onpointerup=e=>{
+ if(!pointers.delete(e.pointerId))return
+ if(!moved){const i=hit(...targetPt(e));if(i!==null)select(i)}
+ view.style.cursor='grab'
+}
+view.onpointercancel=e=>{pointers.delete(e.pointerId);moved=true}
+view.onpointerleave=()=>hover(null)
+view.addEventListener('wheel',e=>{
+ if(!e.ctrlKey&&!e.metaKey)return
+ e.preventDefault();setZoom(zoom*Math.exp(-.008*e.deltaY),...targetPt(e))
+},{passive:false})
+const rows=lang=>lang==='en'?english:manuscript.map((_,l)=>words.filter(w=>w.line===l+1).map(w=>[w.i,lang==="traces"?w.traces:w.text]))
+function reading(lang,annotate=true){
+ return rows(lang).map(line=>line.map(([i,value])=>{
+   const w=words[i],s=value||w.en
+   if(!w.uncertain||!annotate||lang==='traces')return s
+   const suffix=s.match(/[.,]$/)?.[0]??''
+   return '['+s.slice(0,s.length-suffix.length)+']'+suffix
+ }).join(' ').replace(' ?','?')).join('\n')
+}
+function transcript(){
+ $('lines').lang=language;$('lines').replaceChildren()
+ const en=language==='en'
+ $('scriptTitle').textContent=en?'Translation':'Transcription'
+ $('copy').title='Copy '+(en?'translation':'transcription')
+ $('copy').setAttribute('aria-label',$('copy').title)
+ $$('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===language))
+ $('traceLabel').hidden=en;$('englishHint').hidden=!en
+ $('trace').checked=tracesOnly
+ rows(tracesOnly?'traces':language).forEach((line,j)=>{
+   const row=document.createElement('div');row.className='line'
+   const number=document.createElement('span');number.className='num';number.setAttribute('aria-hidden','true')
+   number.textContent=String(j+1).padStart(2,'0')
+   const phrase=document.createElement('div');phrase.className='phrase'
+   for(const [i,value,companion] of line){
+    const w=words[i],text=value||w.en
+    const b=document.createElement('button')
+    b.type='button';b.dataset.idx=i;if(companion!==undefined)b.dataset.other=companion;b.textContent=text
+    b.className='word'+(w.uncertain&&!tracesOnly?' dotted':'')+(tracesOnly&&w.lost?' gap':'')+(text==='?'&&en?' punc':'')
+    b.setAttribute('aria-label',tracesOnly&&w.lost?'Unreadable passage, line '+w.line:text+(w.uncertain?', uncertain reading':''))
+    b.title=tracesOnly&&w.lost?'Unreadable passage':(en?w.hu:w.en)+(w.uncertain?' (uncertain)':'')
+    b.onclick=()=>select(i)
+    b.onpointerenter=e=>{if(e.pointerType==='mouse')hover(i)}
+    b.onpointerleave=()=>hover(null)
+    phrase.append(b)
+   }
+   row.append(number,phrase);$('lines').append(row)
+ })
+ paint()
+}
+function paint(){
+ const id=selected().i
+ for(const el of $$('[data-extra]'))el.classList.toggle('active',Number(el.dataset.extra)+words.length===id)
+ for(const el of $$('.word')){
+   const on=Number(el.dataset.idx)===id||Number(el.dataset.other)===id;el.classList.toggle('active',on)
+   if(extra===null&&(Number(el.dataset.idx)===index||Number(el.dataset.other)===index))el.setAttribute('aria-current','true')
+   else el.removeAttribute('aria-current')
+ }
+ $$('.line').forEach(el=>el.classList.toggle('current',!!el.querySelector('.active')))
+ highlight()
+}
+function hover(i){
+ if(playing||i===preview)return
+ preview=i;paint()
+}
+function revealLine(){
+ if(!ready||innerWidth>780||innerHeight<550||document.body.classList.contains('enlarged'))return
+ const line=document.querySelector('.word.active')
+ if(!line)return
+ const rect=line.getBoundingClientRect(),viewer=document.querySelector('.viewer').getBoundingClientRect()
+ const min=viewer.height+14, max=innerHeight-24
+ if(rect.top<min||rect.bottom>max||viewer.top<0){
+   const shift=rect.top-(min+Math.max(0,max-min-rect.height)*.4)
+   const parent=document.querySelector('main').getBoundingClientRect()
+   const limit=parent.bottom-viewer.height-112
+   window.scrollBy(0,Math.min(shift,limit))
+ }
+}
+function select(i,auto=false){
+ if(ready)initial=false
+ extra=null
+ if(i>=words.length&&mode==='original'&&i<allWords.length&&!auto){
+  pause();extra=i;preview=null;toggleMarks(true);ensureVisible();draw();paint();detail()
+  $('announcer').textContent='Outside the stamp, '+selected().hu
+  return
+ }
+ if(!auto)pause()
+ index=clamp(i,0,words.length-1);preview=null
+ if(!marks&&ready)toggleMarks(true)
+ ensureVisible();draw();paint();detail();revealLine()
+ const w=words[index]
+ $('position').innerHTML='<strong>'+String(index+1).padStart(2,'0')+'</strong> / '+words.length
+ $('timeline').value=index+1;$('timeline').style.setProperty('--p',index/(words.length-1)*100+'%')
+ $('timeline').setAttribute('aria-valuetext',(index+1)+' of '+words.length+', '+(tracesOnly?w.traces:w.hu))
+ $('back').disabled=index===0;$('next').disabled=index===words.length-1
+ $('announcer').textContent='Line '+w.line+', '+(tracesOnly&&w.lost?'unreadable passage':w.hu+(w.uncertain?', uncertain':'')+', '+w.en)
+}
+function pause(){
+ playing=false;clearTimeout(timer);control('play','play','Play word by word')
+}
+function schedule(){
+ clearTimeout(timer)
+ timer=setTimeout(()=>{
+   if(index>=words.length-1){pause();return}
+   select(index+1,true);schedule()
+ },(words[index].lost?830:words[index].hu==='?'?700:1450)/rate)
+}
+function togglePlay(){
+ if(playing){pause();return}
+ if(!marks)toggleMarks(true)
+ if(extra!==null)select(index)
+ if(initial||index===words.length-1)select(0)
+ playing=true;preview=null;paint();control('play','pause','Pause');schedule()
+}
+function setSpeed(speed){
+ rate=speed;$('speed').textContent=rate+'×'
+ for(const b of $$('[data-rate]'))b.setAttribute('aria-pressed',+b.dataset.rate===rate)
+ if(playing)schedule()
+}
+function closeMenus(){
+ for(const b of $$('[aria-controls]')){$(b.getAttribute('aria-controls')).hidden=true;b.setAttribute('aria-expanded','false')}
+}
+for(const b of $$('[aria-controls]')){
+ const menu=$(b.getAttribute('aria-controls'))
+ b.onclick=()=>{
+  const open=menu.hidden;closeMenus();menu.hidden=!open;b.setAttribute('aria-expanded',String(open))
+ }
+ menu.onclick=()=>{closeMenus();b.focus({preventScroll:true})}
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.drop'))closeMenus()})
+document.addEventListener('focusin',e=>{if(!e.target.closest('.drop'))closeMenus()})
+for(const b of $$('[data-extra]'))b.onclick=()=>select(words.length+Number(b.dataset.extra))
+for(const b of $$('[data-mode]'))b.onclick=()=>changeMode(b.dataset.mode)
+for(const b of $$('[data-lang]'))b.onclick=()=>{
+ language=b.dataset.lang;tracesOnly=false;preview=null;transcript();detail();revealLine()
+}
+$('trace').onchange=()=>{tracesOnly=$('trace').checked;preview=null;transcript();detail()}
+for(const b of $$('[data-pick]'))b.onclick=()=>{
+ language='hu';tracesOnly=false;transcript();changeMode('map')
+ select(Number(b.dataset.pick))
+ if(innerWidth>780)document.querySelector('main').scrollIntoView({block:'center'})
+ else revealLine()
+}
+for(const [title,href] of sourceLinks){
+ const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title
+ $('sources').append(a)
+}
+for(const b of $$('[data-rate]'))b.onclick=()=>setSpeed(+b.dataset.rate)
+$('more').onclick=()=>stepZoom(1.3);$('less').onclick=()=>stepZoom(1/1.3)
+$('zoom').onclick=()=>setZoom(1)
+$('expand').onclick=toggleExpand
+$('showMarks').onclick=()=>{pause();toggleMarks()}
+$('play').onclick=togglePlay
+$('back').onclick=()=>select(index-1);$('next').onclick=()=>select(index+1)
+$('timeline').max=words.length
+$('timeline').oninput=e=>select(+e.target.value-1)
+$('guideOpen').onclick=()=>{pause();$('guide').showModal()}
+$('close').onclick=()=>$('guide').close()
+$('guide').onclick=e=>{if(e.target===$('guide')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom)e.target.close()}}
+let toastTimeout
+function notify(message){
+ clearTimeout(toastTimeout);$('toast').textContent=message;$('toast').hidden=false
+ toastTimeout=setTimeout(()=>$('toast').hidden=true,2400)
+}
+$('copy').onclick=async()=>{
+ const value=reading(tracesOnly?'traces':language)
+ try{await navigator.clipboard.writeText(value)}
+ catch{
+   const tmp=document.createElement('textarea');tmp.value=value;tmp.style='position:fixed;left:0;top:0;opacity:0'
+   document.body.append(tmp);tmp.focus();tmp.select()
+   const copied=document.execCommand('copy');tmp.remove()
+   if(!copied){notify('Copy unavailable. Use Download to save the text.');return}
+ }
+ notify(language==='hu'?'Transcription copied':'Translation copied')
+}
+$('exportText').onclick=()=>{
+ const file=['Under the Stamp','Hungarian postcard · provisional reading','Square brackets mark tentative readings. In the visible letters, … marks losses and […] stands for a group with no secure reading.','Accents and punctuation are partly editorial. The English follows the sense of the surviving words.','',
+ 'Magyar',reading('hu'),'','English',reading('en'),'','Visible letters',reading('traces'),'','Elsewhere on the card',...outside.map(w=>w.hu+(w.uncertain?' (?)':'')+' — '+w.note),'','Reading notes',
+ ...words.map(w=>'Line '+w.line+' · '+w.hu+' — '+w.note),'','Sources for comparison',...sourceLinks.map(([title,href])=>title+' · '+href)].join('\n')
+ const link=document.createElement('a');link.download='under-the-stamp.txt';link.href=URL.createObjectURL(new Blob(['\uFEFF',file],{type:'text/plain;charset=utf-8'}))
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+}
+document.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||$('guide').open)return
+ if(e.key==='Escape'){
+   if(document.querySelector('.menu:not([hidden])'))closeMenus()
+   else if(document.body.classList.contains('enlarged'))toggleExpand()
+   else pause()
+   return
+ }
+ if(e.target.tagName==='INPUT')return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault();select(index+(e.key==='ArrowLeft'?-1:1))
+   if(e.target.matches('.word'))document.querySelector('.word[aria-current]')?.focus({preventScroll:true})
+ }
+ if(e.code==='Space'&&!e.target.closest('button:not(.word),a')){e.preventDefault();togglePlay()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+transcript();changeMode('combined');select(1);setSpeed(1)
+new ResizeObserver(resize).observe(view)
+photo.onload=()=>{combine();ready=true;resize()}
+photo.onerror=()=>notify('The photo could not load. Refresh to try again.')
+photo.src='postcard.webp'
