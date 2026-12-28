@@ -5,8 +5,7 @@ const paths={
  ink:'<path d="m3 21 3-11 10-5 3 3-5 10Z"/><path d="m3 21 6.5-6.5M14 4l2-2 6 6-2 2"/><circle cx="11" cy="13" r="2"/>',
  book:'<path d="M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14"/>',
  download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',
- layers:'<path d="m3 7 9-5 9 5-9 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
- down:'<path d="m6 9 6 6 6-6"/>',
+ split:'<path d="m8 7-5 5 5 5m8-10 5 5-5 5"/>',
  expand:'<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',
  shrink:'<path d="M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5"/>',
  plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',
@@ -18,9 +17,7 @@ const paths={
  copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>',
  text:'<path d="M5 2h10l4 4v16H5zM9 9h5m-5 4h6m-6 4h5"/>',
  photo:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 18 5-5 3 3 5-6 5 6"/><circle cx="8" cy="9" r="1.2"/>',
- x:'<path d="m6 6 12 12M18 6 6 18"/>',
- stamp:'<path stroke-dasharray="1 2.5" stroke-width="2.4" d="M3 2h18v20H3z"/><rect x="6" y="5" width="12" height="14"/>',
- card:'<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M12 5v14m4-11h3v3h-3zM5 11h4m-4 3h4"/>'
+ x:'<path d="m6 6 12 12M18 6 6 18"/>'
 }
 paths.next='<g transform="translate(24 0) scale(-1 1)">'+paths.back+'</g>'
 function icon(name){return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+paths[name]+'</svg>'}
@@ -211,6 +208,26 @@ $('exportInk').onclick=()=>{
 
 const plates={}
 let plate='merged',reduce=true
+// Sample only the photographed RGB values, using the same registration as
+// the ink layers. Keep the full photograph available in its native frame.
+function alignedStamp(data,w,h){
+ const layer=document.createElement('canvas')
+ layer.width=w;layer.height=h
+ const g=layer.getContext('2d'),out=g.createImageData(w,h)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const [u,v]=stampAt(x+.5,y+.5)
+   const sx=clamp(u-.5,0,449),sy=clamp(v-.5,0,359)
+   const a=Math.min(448,Math.floor(sx)),b=Math.min(358,Math.floor(sy)),p=sx-a,q=sy-b
+   const i=4*(y*w+x),k=4*(b*450+a)
+   for(let j=0;j<3;j++){
+     const t=k+j
+     out.data[i+j]=(1-q)*((1-p)*data[t]+p*data[t+4])+q*((1-p)*data[t+1800]+p*data[t+1804])
+   }
+   out.data[i+3]=255
+ }
+ g.putImageData(out,0,0)
+ return layer
+}
 function combine(){
  const W=410,H=360
  const scratch=document.createElement('canvas')
@@ -221,18 +238,22 @@ function combine(){
  const stamp=ctx.getImageData(0,0,450,H).data
  ctx.setTransform(0,1,-1,0,1055,-390)
  ctx.drawImage(photo,0,0)
- const card=ctx.getImageData(0,0,W,H).data
+ const crop=ctx.getImageData(0,0,W,H),card=crop.data
+ const surface=plates.card=document.createElement('canvas')
+ surface.width=W;surface.height=H
+ surface.getContext('2d').putImageData(crop,0,0)
  contrastInput=[card,stamp]
+ plates.stamp=alignedStamp(stamp,W,H)
  const ink=readInk(card,stamp)
- for(const key of ['merged','c','s','map','clean','blend']){
+ for(const key of ['merged','c','s','map','map-c','map-s','clean','blend']){
    const layer=plates[key]=document.createElement('canvas')
    layer.width=W;layer.height=H
    const g=layer.getContext('2d'),out=g.createImageData(W,H),rgb=out.data
    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
      const i=y*W+x,p=i*4
-     if(key==='map'){
+     if(key.startsWith('map')){
        // Keep both measurements in the map, including displaced repeats.
-       const c=ink.c[i],s=ink.s[i],both=c*s
+       const c=key==='map-s'?0:ink.c[i],s=key==='map-c'?0:ink.s[i],both=c*s
        const bg=(1-c)*(1-s),a=c-both,b=s-both
        rgb[p]=251*bg+34*a+191*b+30*both
        rgb[p+1]=249*bg+81*a+79*b+24*both
@@ -264,12 +285,11 @@ const selected=()=>allWords[preview??extra??index]
 function geometry(){
  let size
  if(mode==='original'){origin=[576,768];size=[1152,1536]}
- else if(mode!=='stamp'){
+ else{
    origin=[205,180]
-   const margin=width<485?(mode==='map'?138:100):(mode==='map'?158:116)
+   const margin=width<485?100:116
    size=[438,360*height/Math.max(125,height-margin)]
  }
- else{origin=[225,175];size=[530,478]}
  baseScale=Math.min(width/size[0],height/size[1]);scale=baseScale*zoom
 }
 function screen(x,y){return [(x-origin[0])*scale+width/2+panX,(y-origin[1])*scale+height/2+panY]}
@@ -286,11 +306,8 @@ function stampOutline({x1,y1,x2,y2}){
 function regions(w){
  const {x1,y1,x2,y2}=w
  const card=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]]
- if(w.extra)return [card]
- if(mode!=='original'&&mode!=='stamp')return [card]
- const stamp=stampOutline(w)
- if(mode==='original')return [card.map(([x,y])=>[390+y,1055-x]),stamp.map(([u,v])=>[800-u,300+v])]
- return [stamp]
+ if(w.extra||mode!=='original')return [card]
+ return [card.map(([x,y])=>[390+y,1055-x]),stampOutline(w).map(([u,v])=>[800-u,300+v])]
 }
 function bbox(poly){
  const a=poly.map(p=>p[0]),b=poly.map(p=>p[1])
@@ -299,7 +316,7 @@ function bbox(poly){
 }
 function toDisplay(poly){return poly.map(p=>screen(...p))}
 function boundPan(){
- const [w,h]=mode==='original'?[1152,1536]:mode==='card'?[492,450]:[520,432]
+ const [w,h]=mode==='original'?[1152,1536]:[520,432]
  const dx=Math.max(0,(scale*w-width)/2+width*.17),dy=Math.max(0,(scale*h-height)/2+height*.2)
  panX=clamp(panX,-dx,dx);panY=clamp(panY,-dy,dy)
  if(zoom===1)panX=panY=0
@@ -322,14 +339,22 @@ function draw(){
  ctx.translate(dx,dy);ctx.scale(scale,scale);ctx.imageSmoothingQuality='high'
  if(mode==='vector'){showVectors(dx,dy)}
  else if(mode==='original'){ctx.drawImage(photo,0,0)}
- else if(mode==='map'){ctx.drawImage(plates.map,0,0)}
- else if(mode==='stamp'){ctx.transform(-1,0,0,1,800,-300);ctx.drawImage(photo,0,0)}
- else {
-   ctx.save();ctx.transform(0,1,-1,0,1055,-390);ctx.drawImage(photo,0,0);ctx.restore()
-   if(mode==='combined'){
-     const key=reduce?({s:'clean',merged:'blend',c:'c'})[plate]:plate
-     ctx.drawImage(plates[key],0,0)
+ else if(mode==='map')ctx.drawImage(plates[plate==='merged'?'map':'map-'+plate],0,0)
+ else if(mode==='photo'){
+   if(plate!=='s')ctx.drawImage(plates.card,0,0)
+   if(plate!=='c'){
+     ctx.save()
+     if(plate==='merged'){
+       const edge=(width*split/100-dx)/scale
+       ctx.beginPath();ctx.rect(edge,0,Math.max(0,410-edge),360);ctx.clip()
+     }
+     ctx.drawImage(plates.stamp,0,0)
+     ctx.restore()
    }
+ }else{
+   ctx.save();ctx.transform(0,1,-1,0,1055,-390);ctx.drawImage(photo,0,0);ctx.restore()
+   const key=reduce?({s:'clean',merged:'blend',c:'c'})[plate]:plate
+   ctx.drawImage(plates[key],0,0)
  }
  $('zoom').textContent=Math.round(100*zoom)+'%'
  $('less').disabled=zoom<=1;$('more').disabled=zoom>=5
@@ -350,8 +375,7 @@ function highlight(){
  const b=visible.at(-1)
  tag.hidden=false;tag.textContent=tracesOnly&&!w.extra?w.traces:w.hu+(w.uncertain&&!w.lost?'?':'');tag.lang='hu'
  const tw=tag.offsetWidth,th=tag.offsetHeight,tx=clamp(b.cx,tw/2+8,width-tw/2-8)
- const right=$('expand').offsetWidth+$('restore').offsetWidth+$('faint').offsetWidth+36
- const lower=b.y-th<12||((tx-tw/2<$('layer').offsetWidth+24||tx+tw/2>width-right)&&b.y-th<69)
+ const lower=b.y-th<(width<=585?56:70)
  const fl=lower&&b.d+th>height-60
  tag.className=fl?'floating':lower?'below':''
  tag.style.left=tx+'px';tag.style.top=(fl?height-66:lower?b.d+9:b.y-9)+'px'
@@ -400,22 +424,57 @@ function stepZoom(mult){
  setZoom(zoom*mult,clamp(b.cx,0,width),clamp(b.cy,0,height))
  ensureVisible();draw()
 }
-function changeMode(next){
- const shareFrame=['combined','card','map','vector'].includes(mode)&&['combined','card','map','vector'].includes(next)
- extra=null;$('outside').hidden=next!=='original'
- $('compare').hidden=next!=='combined'&&next!=='vector'
- $('extraction').style.display=next==='vector'?'block':'none'
- $('faint').hidden=next!=='vector'
- $('restore').hidden=next!=='combined'||plate==='c'
- $('inkKey').hidden=next!=='map'
- mode=next;$('window').dataset.mode=next
- if(!shareFrame){zoom=1;panX=0;panY=0}
- preview=null
- for(const b of $$('#layers [data-mode]')){
-   const on=mode===b.dataset.mode;b.setAttribute('aria-pressed',on)
-   if(on){$('layerName').textContent=b.querySelector('span').firstChild.textContent;$('layer').querySelector('svg').outerHTML=icon(b.dataset.icon)}
+// The original portrait photograph has its own camera. Everything else
+// shares a centre and zoom, including the two sides of the photo divider.
+let savedFrame=null,split=50
+function changeMode(next,key=plate){
+ const original=next==='original',returning=mode==='original'&&!original
+ if(original&&mode!=='original'){
+   savedFrame={zoom,x:panX/baseScale,y:panY/baseScale,index}
+   zoom=1;panX=panY=0
+ }
+ mode=next;plate=key;extra=preview=null
+ $('window').dataset.mode=mode
+ $('outside').hidden=!original
+ $('compare').hidden=original
+ $('extraction').style.display=mode==='vector'?'block':'none'
+ $('faint').hidden=mode!=='vector'
+ $('restore').hidden=mode!=='combined'||plate==='c'
+ $('split').hidden=mode!=='photo'||plate!=='merged'
+ $('fullPhoto').hidden=mode!=='photo'&&!original
+ $('fullPhoto').title=original?'Return to aligned photos':'Show the original photograph'
+ $('fullPhoto').textContent=original?'Back':'Full photo'
+ for(const b of $$('#modes button'))b.setAttribute('aria-pressed',b.dataset.mode===(original?'photo':mode))
+ for(const b of $$('[data-plate]'))b.setAttribute('aria-pressed',b.dataset.plate===plate)
+ if(returning&&savedFrame){
+   zoom=savedFrame.zoom
+   geometry()
+   panX=savedFrame.x*baseScale;panY=savedFrame.y*baseScale
+   if(index!==savedFrame.index)ensureVisible()
+   savedFrame=null
  }
  draw();paint();detail()
+ const label={combined:'Enhanced',vector:'Ink only',map:'Ink map',photo:'Photo'}[mode]
+ $('announcer').textContent=original?'Original photo':label+', '+inkLayers[plate]+(mode==='map'?', blue card, rust stamp, navy overlap':'')
+}
+const divider=$('split')
+function moveDivider(value){
+ split=clamp(Math.round(value),5,95)
+ divider.style.left=split+'%'
+ divider.setAttribute('aria-valuenow',split)
+ divider.setAttribute('aria-valuetext',split+'% card, '+(100-split)+'% stamp')
+ draw()
+}
+divider.onpointerdown=e=>{
+ if(e.button===0)divider.setPointerCapture(e.pointerId)
+}
+divider.onpointermove=e=>{
+ if(divider.hasPointerCapture(e.pointerId))moveDivider(100*targetPt(e)[0]/width)
+}
+divider.onkeydown=e=>{
+ const values={ArrowLeft:split-5,ArrowRight:split+5,Home:5,End:95}
+ if(!Object.hasOwn(values,e.key))return
+ e.preventDefault();e.stopPropagation();moveDivider(values[e.key])
 }
 function toggleExpand(){
  const expanded=document.body.classList.toggle('enlarged')
@@ -601,15 +660,9 @@ for(const b of $$('[aria-controls]')){
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.drop'))closeMenus()})
 document.addEventListener('focusin',e=>{if(!e.target.closest('.drop'))closeMenus()})
 for(const b of $$('[data-extra]'))b.onclick=()=>select(words.length+Number(b.dataset.extra))
-for(const b of $$('#layers [data-mode]'))b.onclick=()=>changeMode(b.dataset.mode)
-function setPlate(key){
- plate=key
- $('restore').hidden=mode!=='combined'||plate==='c'
- for(const b of $$('[data-plate]'))b.setAttribute('aria-pressed',String(b.dataset.plate===plate))
- draw()
- $('announcer').textContent=({c:'Aligned card ink',merged:'Both ink traces',s:'Aligned stamp ink'})[plate]
-}
-for(const b of $$('[data-plate]'))b.onclick=()=>setPlate(b.dataset.plate)
+for(const b of $$('#modes button'))b.onclick=()=>changeMode(b.dataset.mode)
+for(const b of $$('[data-plate]'))b.onclick=()=>changeMode(mode,b.dataset.plate)
+$('fullPhoto').onclick=()=>changeMode(mode==='original'?'photo':'original')
 function setCorrection(on){
  reduce=on
  $('restore').setAttribute('aria-checked',String(on))
@@ -618,9 +671,8 @@ function setCorrection(on){
 $('restore').onclick=()=>setCorrection(!reduce)
 function inspectStamp(corner=false){
  pause()
- changeMode('combined')
+ changeMode('combined','s')
  setCorrection(true)
- setPlate('s')
  if(!ready)return
  if(corner)select(35,false,false)
  toggleMarks(false)
@@ -631,11 +683,14 @@ function inspectStamp(corner=false){
  panY=(origin[1]-292)*zoom*baseScale
  draw()
 }
-$('inspectFull').onclick=()=>inspectStamp()
-$('inspectCorner').onclick=()=>inspectStamp(true)
+for(const id of ['inspectFull','inspectCorner'])$(id).onclick=()=>{
+ $('guide').close()
+ inspectStamp(id==='inspectCorner')
+ $('window').scrollIntoView({block:'center'})
+}
 function followView(){
  if(location.hash==='#ink'){
-   pause();plate='merged';changeMode('vector');setPlate('merged');setZoom(1)
+   pause();changeMode('vector','merged');setZoom(1)
    select(1,false,false);return
  }
  if(location.hash==='#stamp'||location.hash==='#lower-right')inspectStamp(location.hash==='#lower-right')
@@ -646,7 +701,7 @@ for(const b of $$('[data-lang]'))b.onclick=()=>{
 }
 $('trace').onchange=()=>{tracesOnly=$('trace').checked;preview=null;transcript();detail()}
 for(const b of $$('[data-pick]'))b.onclick=()=>{
- language='hu';tracesOnly=false;transcript();changeMode('vector');setPlate('merged')
+ language='hu';tracesOnly=false;transcript();changeMode('vector','merged')
  setZoom(1);select(Number(b.dataset.pick),false,false)
  if(ready){
    const w=selected()
@@ -700,6 +755,7 @@ document.onkeydown=e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||$('guide').open)return
  if(e.key==='Escape'){
    if(document.querySelector('.menu:not([hidden])'))closeMenus()
+   else if(mode==='original')changeMode('photo')
    else if(document.body.classList.contains('enlarged'))toggleExpand()
    else pause()
    return
