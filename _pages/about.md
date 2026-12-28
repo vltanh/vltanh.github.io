@@ -53,5 +53,3 @@ I am blessed to be advised by Professor [Tandy Warnow](https://tandy.cs.illinois
 In my undergraduate years, I was a research assistant at [SELab](https://selab.hcmus.edu.vn/), advised by Professor [Minh-Triet Tran](https://www.fit.hcmus.edu.vn/~tmtriet/). Before joining UIUC, I worked as an intern-becoming-resident at [VinAI Research](https://www.vinai.io/), advised by Professor [Minh-Hoai Nguyen](https://www.cs.stonybrook.edu/~minhhoai/), Professor [Tung Pham](https://scholar.google.com/citations?user=KcUuEKsAAAAJ&hl=vi), Professor [Viet-Anh Nguyen](http://www.vietanhnguyen.net/), and Professor [Nhat Ho](http://nhatptnk8912.github.io). All of the people mentioned are those to whom I owe a debt of gratitude.
 
 **Hobbies** Outside of academia, I enjoy reading books and comics, watching movies and animations, and listening to music. Those who know me well will know that I have been a big fan of Japanese culture for a large part of my life.
-
-**Interactive project** [Under the Stamp](/under-the-stamp/) lets you compare a handwritten Hungarian message on a postcard with the ink left on the back of its stamp, word by word.
