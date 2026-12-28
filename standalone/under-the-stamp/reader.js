@@ -245,15 +245,18 @@ function combine(){
  contrastInput=[card,stamp]
  plates.stamp=alignedStamp(stamp,W,H)
  const ink=readInk(card,stamp)
- for(const key of ['merged','c','s','map','map-c','map-s','clean','blend']){
+ for(const key of ['merged','c','s','map','map-c','map-s','map-clean','map-clean-s','clean','blend']){
    const layer=plates[key]=document.createElement('canvas')
    layer.width=W;layer.height=H
    const g=layer.getContext('2d'),out=g.createImageData(W,H),rgb=out.data
    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
      const i=y*W+x,p=i*4
      if(key.startsWith('map')){
-       // Keep both measurements in the map, including displaced repeats.
-       const c=key==='map-s'?0:ink.c[i],s=key==='map-c'?0:ink.s[i],both=c*s
+       // Both surfaces contribute independently, before any blending.
+       // Use the same stamp measurement as the single-surface view.
+       const c=key.endsWith('-s')?0:ink.c[i]
+       const s=key==='map-c'?0:key.startsWith('map-clean')?ink.clean[i]:ink.s[i]
+       const both=c*s
        const bg=(1-c)*(1-s),a=c-both,b=s-both
        rgb[p]=251*bg+34*a+191*b+30*both
        rgb[p+1]=249*bg+81*a+79*b+24*both
@@ -339,7 +342,11 @@ function draw(){
  ctx.translate(dx,dy);ctx.scale(scale,scale);ctx.imageSmoothingQuality='high'
  if(mode==='vector'){showVectors(dx,dy)}
  else if(mode==='original'){ctx.drawImage(photo,0,0)}
- else if(mode==='map')ctx.drawImage(plates[plate==='merged'?'map':'map-'+plate],0,0)
+ else if(mode==='map'){
+   const source=plate==='merged'?'':'-'+plate
+   const key=reduce&&plate!=='c'?'map-clean':'map'
+   ctx.drawImage(plates[key+source],0,0)
+ }
  else if(mode==='photo'){
    if(plate!=='s')ctx.drawImage(plates.card,0,0)
    if(plate!=='c'){
@@ -439,7 +446,7 @@ function changeMode(next,key=plate){
  $('compare').hidden=original
  $('extraction').style.display=mode==='vector'?'block':'none'
  $('faint').hidden=mode!=='vector'
- $('restore').hidden=mode!=='combined'||plate==='c'
+ $('restore').hidden=plate==='c'||(mode!=='combined'&&mode!=='map')
  $('split').hidden=mode!=='photo'||plate!=='merged'
  $('fullPhoto').hidden=mode!=='photo'&&!original
  $('fullPhoto').title=original?'Return to aligned photos':'Show the original photograph'
@@ -689,6 +696,16 @@ for(const id of ['inspectFull','inspectCorner'])$(id).onclick=()=>{
  $('window').scrollIntoView({block:'center'})
 }
 function followView(){
+ if(location.hash==='#magda'&&ready){
+   pause();changeMode('map','merged');setCorrection(true)
+   select(1,false,false);toggleMarks(false)
+   // Leave both the first line and the descending stroke of g in view.
+   const w=selected(),target=width*.77/(w.x2-w.x1)
+   zoom=clamp(Math.min(target,(height-110)/63)/baseScale,1,5)
+   panX=(origin[0]-(w.x1+w.x2)/2)*zoom*baseScale
+   panY=(origin[1]-35)*zoom*baseScale
+   draw();return
+ }
  if(location.hash==='#ink'){
    pause();changeMode('vector','merged');setZoom(1)
    select(1,false,false);return
