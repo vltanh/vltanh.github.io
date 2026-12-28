@@ -113,25 +113,26 @@ function readInk(card,stamp){
    const a=c[i],b=s[i]*gain
    merged[i]=Math.max(a,b)+.22*Math.min(a,b)*(1-Math.max(a,b))
  }
- // Only the lower band is corrected. Use the unsaturated measurement
+ // Reduce smear over the entire stamp. Use the unsaturated measurement
  // before display contrast, and compensate for the dark right corner.
  const base=smooth(smooth(S,7),5),signal=field()
- for(let y=190;y<H;y++)for(let x=0;x<W;x++){
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
    const i=y*W+x,corner=ramp(x,240,330)*ramp(y,228,288)
-   signal[i]=Math.max(0,(S[i]-(.415+.28*corner)*base[i]-6)/(113+16*corner))
+   signal[i]=Math.max(0,(S[i]-(.415+.28*corner+.11*ramp(y,251,178))*base[i]-6)/(113+16*corner))
  }
  const resolved=reduceSmear(signal),near=smooth(resolved,1),wide=smooth(resolved,4)
  const clean=s.slice(),blend=merged.slice()
- for(let y=200;y<H;y++)for(let x=0;x<W;x++){
-   const i=y*W+x,corner=ramp(x,230,330)*ramp(y,224,279)
-   const t=ramp(y,200,246)*ramp(y,353,344)*ramp(x,7,20)*ramp(x,405,396)
-   if(!t)continue
-   const v=resolved[i]+.28*(near[i]-resolved[i])+(.13+.41*corner)*(resolved[i]-wide[i])
-   const corrected=clamp((v-.01)*1.22,0,1)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const i=y*W+x,corner=ramp(x,230,330)*ramp(y,224,279),upper=ramp(y,274,209)
+   // Taper at the crop boundary. Fine upper strokes need less contrast
+   // and a gentler tone curve to keep faint joins intact.
+   const t=.64+.36*ramp(Math.min(x,W-1-x,y,H-1-y),0,10)
+   const v=resolved[i]+(.28+.51*upper)*(near[i]-resolved[i])+(.13+.41*corner-.09*upper)*(resolved[i]-wide[i])
+   const corrected=clamp((v-.01)*(1.22-.20*upper),0,1)**(1-.24*upper)
    clean[i]=s[i]+t*.92*(corrected-s[i])
    // Prefer intact card strokes in dense patches. Where the card lost
    // ink, let the recovered stamp trace bridge the missing segments.
-   const a=c[i],b=corrected*(1-.92*ramp(cw[i],.011,.148))
+   const a=c[i],b=corrected*(1-.93*ramp(cw[i],.014,.144))
    const combined=Math.max(a,b)+.24*Math.min(a,b)*(1-Math.max(a,b))
    blend[i]=merged[i]+t*(combined-merged[i])
  }
@@ -541,24 +542,27 @@ function setCorrection(on){
  draw()
 }
 $('restore').onclick=()=>setCorrection(!reduce)
-function inspectCorner(){
+function inspectStamp(corner=false){
  pause()
  changeMode('combined')
  setCorrection(true)
  setPlate('s')
  if(!ready)return
- select(35,false,false)
+ if(corner)select(35,false,false)
  toggleMarks(false)
+ if(!corner){setZoom(1);return}
  // Frame the last four lines, leaving both toolbars outside the writing.
  zoom=clamp(Math.min(width/218,(height-120)/123)/baseScale,1,5)
  panX=(origin[0]-303)*zoom*baseScale
  panY=(origin[1]-292)*zoom*baseScale
  draw()
 }
-$('inspectCorner').onclick=inspectCorner
-window.addEventListener('hashchange',()=>{
- if(location.hash==='#lower-right')inspectCorner()
-})
+$('inspectFull').onclick=()=>inspectStamp()
+$('inspectCorner').onclick=()=>inspectStamp(true)
+function followView(){
+ if(location.hash==='#stamp'||location.hash==='#lower-right')inspectStamp(location.hash==='#lower-right')
+}
+window.addEventListener('hashchange',followView)
 for(const b of $$('[data-lang]'))b.onclick=()=>{
  language=b.dataset.lang;tracesOnly=false;preview=null;transcript();detail();revealLine()
 }
@@ -628,8 +632,8 @@ transcript();changeMode('combined');select(1);setSpeed(1)
 new ResizeObserver(resize).observe(view)
 photo.onload=()=>{
  combine();ready=true;resize()
- $('inspectCorner').disabled=false
- if(location.hash==='#lower-right')inspectCorner()
+ $('inspectFull').disabled=$('inspectCorner').disabled=false
+ followView()
 }
 photo.onerror=()=>notify('The photo could not load. Refresh to try again.')
 photo.src='postcard.webp'
